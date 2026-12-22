@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>복슬복슬 미니 · 앗, 넘어졌다!</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#522d21;background-color:#fff6e6;background-image:linear-gradient(#a1773910 1px,transparent 1px),linear-gradient(90deg,#a1773910 1px,transparent 1px);background-size:18px 18px;font:16px "Malgun Gothic",sans-serif}
+main{max-width:840px;margin:5vh auto;padding:18px}
+header,footer{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+h1{font-size:24px;margin:0 auto 0 0}select,button{padding:8px 15px;border:2px solid #633828;border-radius:14px;color:inherit;font:inherit;background:#fffdf7;cursor:pointer}
+section{margin:18px 0;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+figure{margin:0;overflow:hidden;background:#fffdf5;border:3px solid #633828;border-radius:24px;box-shadow:0 4px #d3b691}figcaption{text-align:center;padding:12px;background:#ffd6c7;font-weight:bold}figure+figure{background:#e5f4ea}figure+figure figcaption{background:#bde0d9}
+canvas{display:block;width:100%;margin:auto}#pixel{image-rendering:pixelated}
+input{accent-color:#ad493e;flex:1;min-width:130px}button[aria-pressed=true]{background:#ffbaad}
+output{min-width:8.5em;text-align:center;font-weight:bold}button:hover{background:#ffebd2}
+@media(max-width:560px){main{padding:10px}h1{font-size:19px}section{gap:6px}figcaption,button,select{font-size:14px}button{padding:6px 9px}}
+</style>
+<main>
+<header><h1>복슬복슬 미니 · 앗, 넘어졌다!</h1><select id="pet" aria-label="동물 선택"></select></header>
+<section><figure><figcaption>전신 원화</figcaption><canvas id="original" width="366" height="384"></canvas></figure>
+<figure><figcaption>게임 도트</figcaption><canvas id="pixel" width="366" height="384"></canvas></figure></section>
+<footer><button id="prev">‹ 이전 컷</button><button id="stop">멈춤</button><button id="next">다음 컷 ›</button><button id="slow" aria-pressed="false">느리게</button><input id="time" type="range" aria-label="동작 시점" min="0" max="60" value="0"><output id="stage"></output></footer>
+</main>
+<script>
+const items=[/*FRAMES*/], $=s=>document.getElementById(s)
+const pet=$('pet'),slider=$('time'),pause=$('stop'),slow=$('slow')
+items.forEach((v,i)=>pet.add(new Option(v[0],i)))
+const order=[/*ORDER*/],labels=[/*LABELS*/]
+const bunny=['출발','도약','헛디딤','기울기','앞발 짚기','착지','엎드리기','눈 뜨기','고개 들기','몸 일으키기','앉기','일어서기']
+pet.value=2
+let a=new Image(),b=new Image(),start=0,last=0,playing=true,rate=1
+function choose(){const v=items[+pet.value];a.src=v[1];b.src=v[2];start=0;slider.value=0}
+pet.onchange=choose;choose()
+function toggle(v){playing=v;pause.textContent=playing?'멈춤':'재생'}
+pause.onclick=()=>toggle(!playing)
+slow.onclick=()=>{rate=rate===1?.35:1;slow.setAttribute('aria-pressed',rate<1)}
+slider.oninput=()=>{start=50*(+slider.value);toggle(false)}
+function step(direction){
+ const frames=items[+pet.value][3],t=+slider.value
+ const stops=frames.flatMap((v,i)=>!i||frames[i-1]!==v?[i]:[])
+ const current=stops.indexOf(frames.indexOf(frames[t]))
+ slider.value=stops[(current+direction+stops.length)%stops.length]
+ slider.oninput()
+}
+$('prev').onclick=()=>step(-1)
+$('next').onclick=()=>step(1)
+function update(now){
+ if(playing) start=(start+Math.min(80,now-last)*rate)%3600
+ last=now
+ const t=Math.min(60,Math.floor(start/50)),v=items[+pet.value],k=v[3][t],height=v[4][t]
+ slider.value=t
+ const seq=+pet.value?labels:bunny,pos=+pet.value?order.indexOf(k):k
+ $('stage').textContent=t>=58?'다시 준비':(pos+1)+' / '+seq.length+' · '+seq[pos]
+ if(a.naturalWidth&&b.naturalWidth){
+  const raw=$('original').getContext('2d'),dots=$('pixel').getContext('2d')
+  dots.imageSmoothingEnabled=false
+  raw.clearRect(0,0,366,384);dots.clearRect(0,0,366,384)
+  raw.drawImage(a,(k%4)*366,Math.floor(k/4)*384,366,384,0,-height*6,366,384)
+  dots.drawImage(b,(t%8)*122,Math.floor(t/8)*128,122,128,0,0,366,384)
+ }
+ requestAnimationFrame(update)
+}
+requestAnimationFrame(update)
+</script></html>

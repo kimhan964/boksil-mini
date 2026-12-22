@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>복슬복슬 미니 · 달리다가 넘어지기</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#532e2a;background:#fff5df;background-image:linear-gradient(#bb925818 1px,transparent 1px),linear-gradient(90deg,#bb925818 1px,transparent 1px);background-size:18px 18px;font:16px "Malgun Gothic",sans-serif}
+main{max-width:924px;margin:5vh auto;padding:20px}header,footer,.track{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+h1{margin:0 auto 0 0;font-size:24px;letter-spacing:-1px}button,select,a{cursor:pointer;background:#fffcf3;border:2px solid #63382b;color:inherit;font:inherit;font-weight:600;border-radius:12px;padding:8px 12px;text-decoration:none}
+button:hover,select:hover,a:hover{background:#ffe9be}section{margin:18px 0;border:3px solid #63382b;overflow:hidden;background:#fffdf6;border-radius:20px;box-shadow:0 5px #d1ab86}
+canvas{display:block;width:100%;image-rendering:pixelated;background:#b2e1fc}
+.track{padding:13px 16px;border-top:2px solid #63382b}input{flex:1;min-width:80px;accent-color:#de7167}output{font-size:14px;font-variant-numeric:tabular-nums}
+#phase{min-width:6.6em;font-weight:bold}#play{background:#ffbbae}#save{margin-left:auto;background:#bfebd8}
+@media(max-width:580px){main{margin:12px auto;padding:10px}h1{font-size:18px}button,select,a{font-size:13px;padding:7px}footer{gap:5px}.track{padding:9px}#phase{font-size:13px}}
+</style>
+<main><header><h1>복슬복슬 미니 · 달리다가 넘어지기</h1><select id="who" aria-label="동물"></select></header>
+<section><canvas id="stage" width="432" height="176" aria-label="왕복 달리기와 넘어지기 애니메이션"></canvas>
+<div class="track"><span id="phase"></span><input aria-label="재생 위치" id="scrub" type="range" min="0" max="217" value="0"><output id="elapsed"></output></div></section>
+<footer><button id="play">멈춤</button><button id="back">‹ 한 칸</button><button id="next">한 칸 ›</button><button id="fall">넘어지기부터</button>
+<select id="speed" aria-label="속도"><option value="1">1배속</option><option value=".5">0.5배속</option><option value=".25">0.25배속</option></select>
+<a id="save" download>GIF 저장</a></footer></main>
+<script>
+const clips=[/*CLIPS*/],$=s=>document.getElementById(s),ctx=$('stage').getContext('2d')
+const meadow=new Image(),pet=new Image(),who=$('who'),scrub=$('scrub')
+const labels=['헛디딤','앞발 짚기','착지','엎드리기','눈 뜨기','고개 들기','앉기','볼 슥슥','다시 인사']
+const rabbit=['헛디딤','도약','휘청','기울기','앞발 짚기','착지','엎드리기','눈 뜨기','고개 들기','몸 일으키기','앉기','일어서기']
+ctx.imageSmoothingEnabled=false
+meadow.src=/*SCENE*/
+clips.forEach(([name],i)=>who.add(new Option(name,i)))
+let time=0,last=0,playing=true
+function play(flag){playing=flag;$('play').textContent=flag?'멈춤':'재생'}
+function choose(){
+ const [name,src]=clips[+who.value]
+ pet.src=src;time=0
+ $('save').href=name+'.gif';$('save').download=name+'.gif'
+}
+who.onchange=choose;choose()
+$('play').onclick=()=>play(!playing)
+function seek(i){time=((i+218)%218)*50;play(false)}
+scrub.oninput=()=>seek(+scrub.value)
+$('back').onclick=()=>seek(Math.floor(time/50)-1)
+$('next').onclick=()=>seek(Math.floor(time/50)+1)
+$('fall').onclick=()=>{time=(time>=5450?109+38:38)*50;play(true)}
+function update(now){
+ if(playing&&last&&pet.complete&&meadow.complete)time=(time+Math.min(100,now-last)*Number($('speed').value))%10900
+ last=now
+ let k=Math.floor(time/50),returning=k>=109,t=Math.min(98,k%109)
+ const [,src,offset,starts]=clips[+who.value],x0=Math.floor((310-offset[98])/2)
+ const x=x0+(returning?offset[98]-offset[t]:offset[t])
+ if(meadow.naturalWidth&&pet.naturalWidth){
+  ctx.drawImage(meadow,0,0)
+  ctx.save();if(returning){ctx.translate(x+122,22);ctx.scale(-1,1)}else ctx.translate(x,22)
+  ctx.fillStyle='#87c278';ctx.fillRect(32,118,58,6);ctx.fillRect(21,120,80,2)
+  ctx.drawImage(pet,t%10*122,Math.floor(t/10)*128,122,128,0,0,122,128);ctx.restore()
+ }
+ scrub.value=k
+ $('elapsed').textContent=(k/20).toFixed(2)+' / 10.90초'
+ const stage=starts.filter(v=>v<=t).length-1
+ $('phase').textContent=(returning?'← ':'→ ')+(t<38?'달리기':t>=96?'다시 준비':(+who.value?labels:rabbit)[stage])
+ requestAnimationFrame(update)
+}
+requestAnimationFrame(update)
+</script></html>

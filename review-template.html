@@ -1,0 +1,29 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>복슬복슬 미니 · 열여섯 걸음</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#54322c;background-color:#fff6e6;background-image:linear-gradient(#9967400a 1px,transparent 1px),linear-gradient(90deg,#9967400a 1px,transparent 1px);background-size:17px 17px;font:16px "Malgun Gothic",sans-serif}
+main{max-width:1100px;margin:4vh auto;padding:0 18px}header{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:20px}h1{font-size:24px;margin:0 auto 0 0}button{border:2px solid #734a3b;border-radius:16px;background:#fffaf2;padding:6px 14px;font:inherit;color:inherit;cursor:pointer}button[aria-pressed=true]{background:#ffbcb4}
+section{display:grid;gap:12px;grid-template-columns:repeat(4,1fr)}figure{margin:0;text-align:center;background:#fffdf7;border:2px solid #edd9c1;border-radius:15px;overflow:hidden}canvas{max-width:100%;display:block;margin:auto;image-rendering:pixelated}figcaption{background:#f2e9d6;padding:6px;font-weight:bold;font-size:14px}figure:nth-child(3n+1) figcaption{background:#ffe1d9}figure:nth-child(3n+2) figcaption{background:#dbeee3}@media(max-width:720px){section{grid-template-columns:repeat(2,1fr)}}
+</style>
+<main><header><h1>복슬복슬 미니 · 열여섯 걸음</h1><button id="pause">멈춤</button><button id="slow" aria-pressed="false">느리게</button></header>
+<section><!--cards--></section></main>
+<script>
+const list=Array.from(document.querySelectorAll('canvas')),pause=document.querySelector('#pause'),slow=document.querySelector('#slow');
+let last=performance.now(),elapsed=0,stop=false,speed=1;
+pause.onclick=()=>{stop=!stop;pause.textContent=stop?'재생':'멈춤'};
+slow.onclick=()=>{speed=speed==1?.45:1;slow.setAttribute('aria-pressed',speed<1)};
+function ease(t){t=Math.max(0,Math.min(t,1));return t*t*(3-2*t)}
+function draw(now){
+ if(!stop)elapsed+=Math.min(50,now-last)*speed;last=now;
+ for(let c of list){
+  const im=c.parentNode.querySelector('img');if(!im.naturalWidth)continue;
+  const {ms,stride,kind}=c.dataset,k=elapsed/ms%4,u=k%1,f=Math.floor(u*32),g=c.getContext('2d');
+  let d=kind==0?ease((u-.25)*2):kind==3?ease((u-.125)/.75):u<.5?.5*ease(2*u):.5+.5*ease(2*u-1);
+  let x=Math.round(53+(Math.floor(k)%2+d-1)*Math.min(53,stride*.66));
+  g.clearRect(0,0,228,134);g.save();if(k>=2){g.translate(228,0);g.scale(-1,1)}
+  g.drawImage(im,f%8*122,(f>>3)*128,122,128,x,5,122,128);g.restore()
+ }
+ requestAnimationFrame(draw)
+}
+requestAnimationFrame(draw)
+</script></html>

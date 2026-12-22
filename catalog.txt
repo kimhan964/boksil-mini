@@ -1,0 +1,125 @@
+a|화면 가장자리|화면 가장자리 빼꼼|edge/peek||0|옆으로 걸어가 빼꼼 내밀거나 붙잡고 올라가요
+a|화면 가장자리|화면 가장자리 등반|edge/climb||0|옆으로 걸어가 빼꼼 내밀거나 붙잡고 올라가요
+a|기본|편안한 대기|basic/idle||0|잠시 쉬고 있을 때
+a|걷기|산책|walk/walk||0|자유롭게 돌아다니거나 가구로 갈 때
+a|달리기|가볍게 통통 달리기|locomotion/run||0|신나게 뛰거나 다양한 행동에서 골라볼 때
+a|점프|제자리 폴짝|locomotion/jump||0|쉬는 동안 기분이 좋아 폴짝 뛸 때
+a|넘어지기|앗, 넘어졌다 일어나기|trip/stumble||0|다양한 행동에서 직접 고르거나 산책 중 가끔 보여요
+a|기쁨|기분 좋은 반응|basic/pet||0|쓰다듬거나 기분이 좋아졌을 때
+a|기쁨|흥얼흥얼|daily/sing||0|쓰다듬거나 기분이 좋아졌을 때
+a|슬픔·토라짐|잠깐 토라지기|daily/sad||0|다양한 행동 메뉴에서 직접 골라볼 수 있어요
+a|잠|꾸벅꾸벅|basic/sleep||0|졸리거나 침대에서 쉴 때
+a|잠|침대에서 잠들기|life/bed|home_daybed|30|졸리거나 침대에서 쉴 때
+a|잠|포근한 잠옷|daily/pajama||0|졸리거나 침대에서 쉴 때
+a|굴리기·비행|데굴데굴 굴러가기|adventure/roll||8|우리 집 교감으로 새로운 놀이를 열어요
+a|굴리기·비행|대나무 프로펠러 비행|adventure/fly||20|우리 집 교감으로 새로운 놀이를 열어요
+a|빼꼼|궁금해서 빼꼼|daily/peek||0|주변이 궁금할 때
+a|먹기·마시기|오물오물 먹기|basic/eat|home_table|0|식탁을 준비하고 클릭하거나 데려다 놓아요
+a|먹기·마시기|차 한 모금|daily/drink||0|식탁을 준비하고 클릭하거나 데려다 놓아요
+a|함께 놀기|인형·공과 놀기|life/play|home_toy_plush|0|놀이감을 클릭하거나 동물을 데려다 놓아요
+a|함께 놀기|나뭇잎 놀이|daily/fight||0|놀이감을 클릭하거나 동물을 데려다 놓아요
+a|장난감 해금|공 따라잡기|life/play|home_toy_ball|4|놀이감마다 필요한 교감이 달라요
+a|장난감 해금|생쥐 따라잡기|life/play|home_toy_mouse|10|놀이감마다 필요한 교감이 달라요
+a|장난감 바구니|바구니에서 인형 꺼내기|life/play|basket|0|바구니 옆에서 인형을 꺼내 안았다가 돌려놓아요
+a|가구 행동 해금|책장 곁 독서|daily/study|home_shelf|6|가구를 해금하고 배치하면 함께 이용해요
+a|가구 행동 해금|독서 의자|daily/study|home_reading_chair|20|가구를 해금하고 배치하면 함께 이용해요
+a|가구 행동 해금|음악 감상|daily/sing|home_record_player|56|가구를 해금하고 배치하면 함께 이용해요
+a|집에서 쉬기|소파에 앉기|life/sofa|home_sofa|0|해당 가구를 클릭하거나 동물을 데려다 놓아요
+a|집에서 쉬기|보송보송 목욕|life/bath|home_bathtub|0|해당 가구를 클릭하거나 동물을 데려다 놓아요
+a|집에서 쉬기|책 읽기|daily/study||0|해당 가구를 클릭하거나 동물을 데려다 놓아요
+a|집에서 쉬기|새싹 돌보기|daily/work||0|해당 가구를 클릭하거나 동물을 데려다 놓아요
+a|들기·버둥|살짝 들기|interaction/carry||0|들어 올린 뒤 2초가 지나면 버둥거려요
+a|들기·버둥|내려 주세요|interaction/struggle||0|들어 올린 뒤 2초가 지나면 버둥거려요
+a|착지·회복|착지하기|interaction/landing||0|높게 떨어졌을 때 착지하고 다시 일어나요
+a|착지·회복|해롱해롱|interaction/dizzy||0|높게 떨어졌을 때 착지하고 다시 일어나요
+a|착지·회복|다시 일어서기|interaction/recover||0|높게 떨어졌을 때 착지하고 다시 일어나요
+h|table|둥근 식탁|0
+h|sofa|폭신 소파|0
+h|play_rug|구름 놀이 러그|0
+h|shelf|도토리 책장|6
+h|lamp|버섯 조명|12
+h|reading_chair|독서 의자|20
+h|daybed|낮잠 침대|30
+h|vanity|둥근 거울 화장대|42
+h|record_player|작은 음악 장식장|56
+h|window_seat|잎새 창가 벤치|72
+h|tv|작은 TV장|90
+h|turntable|LP 리스닝 테이블|110
+h|wall_clock|곰 귀 원목 벽시계|8
+h|wall_shelf|둥근 벽 책장|16
+h|plant_stand|잎새 세라믹 화분대|24
+h|dresser|발바닥 원목 서랍장|38
+h|fireplace|포근한 전기 벽난로|64
+h|aquarium|작은 물고기 수조장|84
+h|alarm_clock|동물 귀 작은 자명종|18
+h|toy_ball|실뜨개 공 놀이감|4
+h|toy_mouse|생쥐 인형 놀이감|10
+h|toy_plush|당근 애착 인형|0
+h|bathtub|보송 거품 욕조|0
+f|dish-0-0|당근 수프|정식
+f|dish-0-1|당근 채소밥|정식
+f|dish-0-2|당근 케이크|간식
+f|dish-0-3|당근 국수|정식
+f|dish-1-0|연어 토스트|간식
+f|dish-1-1|생선 구이 덮밥|정식
+f|dish-1-2|생선 크로켓|간식
+f|dish-1-3|생선 국수|정식
+f|dish-2-0|도토리 죽|정식
+f|dish-2-1|도토리 밥|정식
+f|dish-2-2|도토리 쿠키|간식
+f|dish-2-3|도토리 국수|정식
+f|dish-3-0|밤죽|정식
+f|dish-3-1|알밤 밥|정식
+f|dish-3-2|밤 케이크|간식
+f|dish-3-3|알밤 수프|정식
+f|dish-4-0|허브 오믈렛|정식
+f|dish-4-1|허브 파스타|정식
+f|dish-4-2|따뜻한 허브차|음료
+f|dish-4-3|허브 수프|정식
+f|dish-5-0|산딸기 토스트|간식
+f|dish-5-1|산딸기 샐러드|정식
+f|dish-5-2|산딸기 타르트|간식
+f|dish-5-3|산딸기차|음료
+f|dish-6-0|꿀 토스트|간식
+f|dish-6-1|꿀 채소 덮밥|정식
+f|dish-6-2|꿀 우유|음료
+f|dish-6-3|꿀 생강차|음료
+f|dish-7-0|버섯 수프|정식
+f|dish-7-1|버섯 덮밥|정식
+f|dish-7-2|버섯 키슈|간식
+f|dish-7-3|버섯 우동|정식
+f|dish-signature-0-0|참치 주먹밥|정식
+f|dish-signature-0-1|포근한 우유|음료
+f|dish-signature-1-0|고구마 크로켓|간식
+f|dish-signature-1-1|자색고구마 라테|음료
+f|dish-signature-2-0|해바라기씨 쿠키|간식
+f|dish-signature-2-1|씨앗 두유|음료
+f|dish-signature-3-0|죽순 영양밥|정식
+f|dish-signature-3-1|대나무잎 차|음료
+f|dish-signature-4-0|배 타르트|간식
+f|dish-signature-4-1|배꿀차|음료
+f|dish-signature-5-0|귀리 팬케이크|간식
+f|dish-signature-5-1|구름 귀리우유|음료
+f|dish-signature-6-0|숲잎 말이밥|정식
+f|dish-signature-6-1|숲잎 차|음료
+f|dish-signature-7-0|빙어 튀김|정식
+f|dish-signature-7-1|블루베리 스무디|음료
+f|dish-signature-8-0|숲딸기 오트죽|정식
+f|dish-signature-9-0|수초 채소 주먹밥|정식
+f|dish-signature-9-1|수박 주스|음료
+f|dish-signature-10-0|죽순 버섯밥|정식
+f|dish-signature-10-1|매실차|음료
+f|dish-signature-11-0|설산 허브 수프|정식
+f|dish-signature-11-1|따뜻한 사과차|음료
+f|dish-drink-0|따뜻한 보리차|음료
+f|dish-drink-1|당근 사과주스|음료
+f|dish-drink-2|밤 두유|음료
+f|dish-drink-3|레몬 보리냉차|음료
+f|dish-drink-4|연잎 냉차|음료
+f|dish-drink-5|대나무 매실차|음료
+f|dish-drink-6|꿀 바닐라 우유|음료
+f|dish-drink-7|말차 라테|음료
+f|dish-drink-8|베트남 연유커피|음료
+f|dish-drink-9|따뜻한 캐모마일|음료
+f|dish-drink-10|알프스 코코아|음료
+f|dish-drink-11|산딸기 생강차|음료

@@ -1,0 +1,199 @@
+using System;
+using System.Linq;
+using System.Drawing;
+using System.Windows.Forms;
+partial class Mini {
+ void Check(bool ok,string name){
+  if(!ok)throw new InvalidOperationException(name);
+ }
+ void CheckPlay(){
+  Pick(0);
+  CheckIdentity();
+  Point before=Location;
+  OnMouseDown(new MouseEventArgs(MouseButtons.Left,1,49,244,0));
+  OnMouseUp(new MouseEventArgs(MouseButtons.Left,1,49,244,0));
+  Check(outside&&game==Game.Roam,"star toggle");
+  Rectangle r=Area();int startX=Left;
+  using(Bitmap jumps=new Bitmap(5*184,192))
+  using(Graphics canvas=Graphics.FromImage(jumps)){
+   canvas.Clear(Color.FromArgb(216,232,251));
+   for(int k=0;k<5;k++){
+    hop=2+3*k;
+    using(Bitmap b=Frame()){b.MakeTransparent(Color.Magenta);canvas.DrawImageUnscaled(b,k*184,0);}
+   }
+   jumps.Save("jump.png");hop=-1;
+   using(Bitmap sample=new Bitmap(950,515))
+   using(Graphics scene=Graphics.FromImage(sample)){
+    scene.Clear(Color.FromArgb(255,245,220));
+    scene.FillRectangle(Brushes.LightBlue,477,0,473,515);
+    scene.FillRectangle(Brushes.AliceBlue,477,468,473,47);
+    Toggle();Care(6);
+    using(Bitmap b=Frame()){b.MakeTransparent(Color.Magenta);scene.DrawImageUnscaled(b,10,6);}
+    Toggle();hop=8;
+    using(Bitmap b=Frame()){b.MakeTransparent(Color.Magenta);scene.DrawImageUnscaled(b,613,285);}
+    Yarn(scene,839,435,0);
+    sample.Save("modes.png");hop=-1;
+   }
+  }
+  for(int i=0;i<17;i++){
+   int old=Left;Step();
+   Check(Left==old||hop>=5&&hop<=12,"contact sliding");
+  }
+  Check(Left!=startX&&Bottom==r.Bottom,"free movement");
+  BeginGame(Game.Follow);
+  int direction=facing;
+  for(int i=-3;i<=3;i++)OutsideTick(new Point(Left+Width/2+i,Top));
+  Check(facing==direction,"cursor jitter");
+  Point target=new Point(r.Left+10,Top);
+  for(int i=0;i<450;i++){tick++;OutsideTick(target);}
+  Check(Left-r.Left<30,"cursor walk");
+  BeginGame(Game.Ball);
+  toy.Show(this);Application.DoEvents();
+  Check(toy.IsHandleCreated,"toy window");
+  toy.Hide();
+  int ballX=toy.Left;
+  for(int i=0;i<550&&toy.Left==ballX;i++){tick++;OutsideTick(target);}
+  Check(toy.Left!=ballX,"kick ball");
+  var oldToy=toy;BeginGame(Game.Roam);
+  Check(toy==null&&oldToy.IsDisposed,"toy cleanup");
+  Place(new Point(r.Left+50,r.Top+10));ReleasePet();
+  for(int i=0;i<200&&falling;i++)Step();
+  Check(!falling&&Bottom==r.Bottom&&act==9,"high landing");
+  PetAt(50);Check(preferred,"rabbit touch");
+  Toggle();Check(!outside&&Location==before,"home restoration");
+  for(int i=0;i<4;i++){
+   ResizePetAtFloor();
+   Check(Width==W*scale/3,"size");
+   Toggle();Check(Width==184*scale/3,"desktop size");Toggle();
+  }
+  string realPath=path;
+  string tmp=System.IO.Path.Combine(System.IO.Path.GetTempPath(),"BoksilMini-check-"+Guid.NewGuid().ToString("N"));
+  System.IO.Directory.CreateDirectory(tmp);
+  try{
+   dataRoot=tmp;path=System.IO.Path.Combine(tmp,"rabbit.txt");testing=false;
+   Pick(2);stats[0]=1;SavePet();
+   species=0;RestoreChoice();
+   Check(species==2&&stats[0]==1,"restore choice and stats");
+   bond[2]=20;growth[2]=12;placed="shelf";nick[2]="미니";autoPlay=false;
+   SaveBond();SaveBond();
+   bond[2]=growth[2]=0;placed=nick[2]="";autoPlay=true;
+   LoadBond();
+   Check(bond[2]==20&&growth[2]==12&&nick[2]=="미니"&&!autoPlay&&placed=="shelf"&&Available(Fly),"restore progress");
+   placed="";autoPlay=true;
+  }finally{
+   testing=true;path=realPath;dataRoot=System.IO.Path.GetDirectoryName(realPath);
+   foreach(string file in new string[]{"rabbit.txt","friend-2.txt","selected.txt","companion-v1.txt","companion-v1.txt.tmp"})System.IO.File.Delete(System.IO.Path.Combine(tmp,file));
+   System.IO.Directory.Delete(tmp);
+  }
+  for(int i=0;i<16;i++){
+   Pick(i);
+   PetAt(new int[]{50,100,140,166}[likes[i]]);Check(preferred,"touch "+i);
+   for(int modeIndex=0;modeIndex<2;modeIndex++){
+    for(int a=0;a<ActionCount;a++){
+     Care(a);tick+=8;
+     using(Bitmap frame=Frame()){
+      Check(frame.Width==(outside?184:W),"frame");
+      if(!outside)Check(frame.GetPixel(170,365)==(species==0?device:skin).GetPixel(170,365),"menu overlap");
+     }
+    }
+    VerifyStride(i);Toggle();
+   }
+  }
+  Pick(0);Toggle();
+  foreach(int a in new int[]{Fly,Peek}){
+   var here=Location;
+   Care(a);for(int i=0;i<Duration(a)/2;i++)Step();
+   Check(Location!=here,"travel away");
+   for(int i=Duration(a)/2;i<Duration(a);i++)Step();
+   Check(Location==here,"travel return");
+  }
+  Toggle();
+  Gallery();System.IO.File.WriteAllText("play-test.txt","PASS 16 pets x 2 modes x "+ActionCount+" action states. Star toggle, hop contact, follow, cursor jitter, ball chase, landing, favorite touch, sizes, return position, isolated save and reload including progress.");
+ }
+ void CheckIdentity(){
+  // At rest the ears and face stay registered for every upright activity.
+  Check(icons.Count>0&&!icons.Keys.Any(k=>k.Contains("/")),"icons only");
+  Check(typeof(Mini).Assembly.GetManifestResourceStream("companion.pack")==null,"no foreign sprites");
+  Care(Idle);
+  using(var idle=Frame()){
+   foreach(int a in new int[]{6,7,Walk,Run,11,Look,Plush,Acorn}){
+    Care(a);
+    using(var test=Frame()){
+     for(int y=180;y<279;y+=2)for(int x=166;x<255;x+=2)
+      Check(idle.GetPixel(x,y)==test.GetPixel(x,y),"rabbit size or face "+a);
+    }
+   }
+  }
+ }
+ void Gallery(){
+  using(Bitmap grid=new Bitmap(314*4,333*3))
+  using(Graphics g=Graphics.FromImage(grid)){
+   g.Clear(Color.FromArgb(255,243,225));
+   int[] ids={0,1,2,3,5,6,7,8,10,12,14,15};
+   int[] acts={0,6,Butterfly,Doze,Stretch,1,2,8,5,Look,Fly,11};
+   for(int i=0;i<ids.Length;i++){
+    Pick(ids[i]);Care(acts[i]);tick+=i==11?8:22;
+    using(Bitmap img=Render(2)){img.MakeTransparent(Color.Magenta);g.DrawImageUnscaled(img,(i%4)*314,i/4*333);}
+   }
+   grid.Save("room-check.png");
+  }
+ }
+ void VerifyStride(int id){
+  if(!outside)return;
+  FinishExcursion();BeginGame(Game.Roam);
+  double previousX=0;
+  for(int f=0;f<32;f++){
+   cycle=16;hop=f/2;fraction=(f%2)*.5;
+   double x=Travel(Pace);
+   Check(x>=previousX&&x>=0&&x<=1,"stride reversal");
+   if(gait[id]==Gait.Leap)Check(Pace>=4||x==0,"early takeoff");
+   previousX=x;
+   using(Bitmap frame=Frame()){
+    int n=0;
+    for(int j=0;j<frame.Height;j+=5)for(int k=0;k<frame.Width;k+=5)if(frame.GetPixel(k,j).ToArgb()!=Color.Magenta.ToArgb())n++;
+    Check(n>=90,"missing pose "+id);
+   }
+  }
+  hop=-1;fraction=0;
+ }
+ void VerifyGames(){
+  using(Bitmap grid=new Bitmap(4*368,4*192))
+  using(Graphics g=Graphics.FromImage(grid)){
+   g.Clear(Color.FromArgb(187,217,207));
+   if(!outside)Toggle();
+   for(int id=0;id<16;id++){
+    Pick(id);
+    for(int i=0;i<2;i++){
+     Care(i==0?3:5);until=tick+(i==0?0:70);tick=1200+id*1200;started=tick;until=i==0?tick:tick+70;
+     using(Bitmap m=Frame()){m.MakeTransparent(Color.Magenta);g.DrawImageUnscaled(m,(id%4)*368+i*184,id/4*192);}
+    }
+   }
+   grid.Save("friends.png");
+  }
+  using(Bitmap naps=new Bitmap(4*184,4*192))
+  using(Graphics g=Graphics.FromImage(naps)){
+   g.Clear(Color.PaleTurquoise);
+   for(int id=0;id<16;id++){
+    Pick(id);Care(2);
+    using(Bitmap m=Frame()){m.MakeTransparent(Color.Magenta);g.DrawImageUnscaled(m,(id%4)*184,id/4*192);}
+   }
+   naps.Save("naps.png");
+  }
+  Pick(1);Toggle();
+  using(Bitmap grid=new Bitmap(4*224,3*224))
+  using(Graphics g=Graphics.FromImage(grid)){
+   for(int a=0;a<12;a++){
+    Care(a);tick+=7;
+    using(Bitmap frame=Frame())g.DrawImage(frame,new Rectangle((a%4)*224,(a/4)*224,224,224),new Rectangle(100,136,224,224),GraphicsUnit.Pixel);
+   }
+   grid.Save("actions.png");
+  }
+ }
+}
+
+
+
+
+
+
+

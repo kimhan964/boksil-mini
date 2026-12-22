@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>복슬복슬 미니 · 벽놀이</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background-color:#fff4dd;background-image:linear-gradient(#bb925819 1px,transparent 1px),linear-gradient(90deg,#bb925819 1px,transparent 1px);background-size:17px 17px;color:#542c24;font:16px "Malgun Gothic",sans-serif}
+main{max-width:960px;padding:20px;margin:2vh auto}header,nav,footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}h1{font-size:23px;margin:0 auto 0 0}nav{margin:20px 0 14px}button,select,a{cursor:pointer;background:#fffdf6;border:2px solid #673c2c;color:inherit;border-radius:12px;padding:8px 13px;font:inherit;font-weight:bold;text-decoration:none}button:hover,a:hover{background:#ffebc8}button[aria-pressed=true],#stop{background:#ffbfb0}
+section{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}figure{margin:0;overflow:hidden;background:#fffdf6;border:2px solid #673c2c;border-radius:14px;box-shadow:0 4px #d8b998}figcaption{padding:10px;display:flex;align-items:center;justify-content:space-between;gap:4px;font-weight:bold}small{color:#805349;font-size:14px;font-weight:normal}canvas{display:block;width:100%;image-rendering:pixelated}footer{margin:20px 0}input{flex:1;min-width:96px;accent-color:#cc625c}figure a{display:block;border:none;text-align:center;font-size:14px;background:#e3f4e7;border-radius:0}
+@media(max-width:640px){main{padding:8px}section{gap:5px}h1{font-size:18px}button,select,a{font-size:13px;padding:6px}figcaption{display:block;text-align:center;font-size:14px;padding:5px}small{display:block;font-size:12px}figure a{font-size:12px}}
+</style>
+<main><header><h1>복슬복슬 미니 · 벽놀이</h1><select id="group" aria-label="동물 세 마리씩 보기"></select></header>
+<nav id="actions"></nav><section id="pets"></section>
+<footer><button id="stop">멈춤</button><button id="prev">‹ 한 칸</button><button id="next">한 칸 ›</button><input id="time" type="range" min="0" value="0" aria-label="시점"><select id="speed" aria-label="재생 속도"><option value="1">1배속</option><option value=".5">0.5배속</option><option value=".25">0.25배속</option></select></footer>
+<a href="../../넘어지기/애니메이션/모두보기.html">달리다가 넘어지기 보기 →</a></main>
+<script>
+const $=id=>document.getElementById(id),src=[/*SPRITES*/],data=[/*MOVIES*/],sky=new Image(),group=$('group'),slider=$('time')
+sky.src=/*SKY*/
+const frames=src.map(s=>{const im=new Image();im.src=s;return im})
+const verbs=['달리기','벽 오르기','매달리기','그네 타기','내려오기','폴짝','착지']
+const groups=[[1,5,10],[0,2,3],[4,6,7],[8,9,11],[12,13,14]]
+groups.forEach((row,i)=>group.add(new Option(row.map(n=>data[n][0]).join(' · '),i)))
+let mode=0,clock=0,prev=0,playing=true,duration=0,panels=[]
+function choose(){
+ clock=0;slider.value=0
+ Array.from($('actions').children).forEach((b,i)=>b.setAttribute('aria-pressed',i===mode))
+ $('pets').replaceChildren()
+ panels=groups[+group.value].map(n=>{
+  const [name,movies]=data[n],clip=movies[mode],box=document.createElement('figure')
+  box.innerHTML='<figcaption>'+name+'<small></small></figcaption><canvas width="268" height="356"></canvas><a href="'+name+'.gif" download>벽타기 GIF 저장</a>'
+  $('pets').append(box)
+  return {clip,ctx:box.querySelector('canvas').getContext('2d'),caption:box.querySelector('small')}
+ })
+ duration=Math.max(...panels.map(p=>p.clip.length))+10;slider.max=duration-1
+}
+;['벽 오르내리기','주르륵 미끄럼','벽 차고 폴짝','구슬 그네'].forEach((name,i)=>{
+ const b=document.createElement('button');b.textContent=name;b.onclick=()=>{mode=i;choose()};$('actions').append(b)
+})
+group.onchange=choose;choose()
+function toggle(v){playing=v;$('stop').textContent=v?'멈춤':'재생'}
+function seek(t){toggle(false);clock=((t+duration)%duration)*50}
+$('stop').onclick=()=>toggle(!playing)
+$('prev').onclick=()=>seek(+slider.value-1)
+$('next').onclick=()=>seek(+slider.value+1)
+slider.oninput=()=>seek(+slider.value)
+function draw(now){
+ if(playing&&prev)clock=(clock+Math.min(100,now-prev)*Number($('speed').value))%(duration*50)
+ prev=now;let t=Math.floor(clock/50);slider.value=t
+ for(const {clip,ctx,caption} of panels){
+  let [f,x,y,part]=clip[Math.min(t,clip.length-1)]
+  if(!sky.naturalWidth||!frames[f].naturalWidth)continue
+  ctx.drawImage(sky,0,0);ctx.drawImage(frames[f],x,y)
+  caption.textContent=mode===1&&part===4?'미끄러지기':verbs[part]
+ }
+ requestAnimationFrame(draw)
+}
+requestAnimationFrame(draw)
+</script></html>
