@@ -14,6 +14,39 @@ partial class Mini {
  static readonly int[] strides={90,46,49,32,37,82,71,30,89,44,50,34,28,60,77,38};
  static readonly int[] height={22,5,6,3,5,18,21,3,19,4,5,3,3,14,26,4};
  static readonly int[] curiosity={12,8,14,13,15,11,12,13,14,6,11,13,6,8,14,15};
+ // Draw once per decision, never once per paint. Use Care rather than
+ // Perform so a spontaneous animation cannot grant rewards or change modes.
+ readonly Random random;
+ int roomWait;
+ readonly int[] recent={-1,-1,-1};
+ int[] roomChoices,desktopChoices;
+ static readonly int[] roomBase={Walk,Look,11,5,6,7,8,4,Stretch,Butterfly,Doze,Spin,Plush,Acorn,Drink,Sprout,Pajama,Leaf};
+ static readonly int[] desktopBase={Run,Look,11,5,6,7,8,4,Stretch,Butterfly,Doze,Spin,Plush,Acorn,Drink,Leaf,Roll,Fly};
+ static readonly int[] wallChoices={Peek,Climb,Slide,KickOff,Overhead};
+ void RoomTick(){
+  if(!autoPlay||held||MenuOpen||tick<until)return;
+  if(species==0&&until==0&&tick<80)return;
+  if(roomWait==0){roomWait=random.Next(30,71);return;}
+  if(--roomWait==0)StartRandomAction(roomChoices);
+ }
+ int ChooseAction(int[] choices){
+  // Weighted reservoir sampling keeps repeated entries out of the lists.
+  int result=Idle,total=0;
+  foreach(int a in choices){
+   if(a==act||Array.IndexOf(recent,a)>=0||!Available(a))continue;
+   int weight=a==curiosity[species]?4:a==5||a==Walk||a==Run||a==Stretch?2:1;
+   total+=weight;
+   if(random.Next(total)<weight)result=a;
+  }
+  return result;
+ }
+ void StartRandomAction(int[] choices){
+  int next=ChooseAction(choices);
+  recent[2]=recent[1];recent[1]=recent[0];recent[0]=next;
+  Care(next);
+  if(next==Walk&&!outside)until=tick+22; // one complete step on the rug
+  if(next==Run&&tick-lastTrip>400)runningTrip=random.Next(2)==0;
+ }
  static double Clamp01(double t){return Math.Max(0,Math.Min(1,t));}
  static double Ease(double t){t=Clamp01(t);return t*t*(3-2*t);}
  static double Pulse(double t){double s=Math.Sin(Clamp01(t)*Math.PI);return s*s;}
@@ -46,6 +79,8 @@ partial class Mini {
  const int RunToTrip=38;
  const int Peek=12,Doze=13,Look=14,Butterfly=15,Fly=16,Stumble=17,Stretch=18;
  int Duration(int action){
+  var rule=SecretFor(action);
+  if(rule!=null)return Duration(rule.First)+Duration(rule.Second);
   switch(action){
    case 2:return 300;case 9:return 30;case 10:return 9;case 11:return 32;
    case Peek:return outside?124:74;case Doze:return 92;case Look:return 58;

@@ -26,6 +26,8 @@ partial class Mini {
   return designs[id]=d;
  }
  void DrawAction(Graphics g,int id,int a,double seconds,int cx,int foot,int size,bool preview){
+  var secret=SecretFor(a);
+  if(secret!=null){DrawSecret(g,id,secret,seconds,cx,foot,size,preview);return;}
   if(preview&&a>=0&&a<=2){DrawCare(g,id,a,seconds,cx,foot,size,true);return;}
   if(OnWall(a)){DrawWall(g,id,a,seconds,cx,foot,size,preview);return;}
   if(a==Stumble){DrawStumble(g,id,seconds,cx,foot,size,preview);return;}
@@ -72,8 +74,11 @@ partial class Mini {
   }
   if(a==Fly){p=rabbit?motion[3].At(f%16,true):d.steps.At(phase);lift=Round(4*Pulse(seconds%.72/.72));}
   if(a==Carry||a==Struggle)lift=6;
-  if(a==Sofa||a==Bed)g.DrawImage(IconArt(a==Sofa?"sofa":"daybed"),-90,-144,180,153);
+  if(a==Sofa||a==Bed)DrawSeat(g,a,seconds,preview);
   bool prone=false;
+  if(a==Sofa){
+   BlitGround(g,TripDots(id,rabbit?9:2),0,-21,161);prone=true;
+  }
   if(a==Bed){
    if(rabbit)g.DrawImage(motion[2].At(f,false),-80,-148,160,148);
    else DrawCare(g,id,2,seconds,0,0,156,false);
@@ -100,7 +105,7 @@ partial class Mini {
    g.FillRectangle(Brushes.YellowGreen,6-span,-h-13,span*2-4,4);
   }
   if(a==Peek)Star(g,48,-h+26-(f%20)/2);
-  if(a==Drink)g.DrawImage(IconArt("water-cup"),-12,-50-Round(24*Pulse((f%35)/29.0)),54,54);
+  if(a==Drink)Stamp(g,IconArt("water-cup"),FitProp(IconArt("water-cup"),15,4-Round(24*Pulse((f%35)/29.0)),54,54));
   if(a==Sprout){
    Tile(g,19,-34,4,"000000000/011111110/001111100/.0111110./.0111110./.0111110./..00000..",brown,Color.SandyBrown);
    int t=Math.Min(7,f/4);
@@ -114,7 +119,8 @@ partial class Mini {
   if(a==Leaf)Tile(g,12,-63-(f%24<12?4:0),5,".......00/....00010/..0011110/.01112110/011121110/01121110./0121110../021000.../00.......",brown,Color.YellowGreen,Color.OliveDrab);
   if(a==Plush||a==BallToy||a==MouseToy||a==Acorn){
    string icon=a==Acorn?"acorn":a==Plush?"toy_plush":a==BallToy?"toy_ball":"toy_mouse";
-   g.DrawImage(IconArt(icon),-16,-49-Round(7*Pulse((f%27)/27.0)),55,55);
+   var prop=IconArt(icon);
+   Stamp(g,prop,FitProp(prop,11,6-Round(7*Pulse((f%27)/27.0)),55,55));
   }
   if(a==Struggle){Star(g,-66,-100+f%13);Star(g,57,-91-f%13);}
  }

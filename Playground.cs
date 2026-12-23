@@ -4,7 +4,8 @@ using System.Windows.Forms;
 
 partial class Mini {
  enum Game { Roam, Follow, Ball, Mouse }
- int edgeVisits;int runCount;bool runningTrip;int lastTrip=-500;
+ bool restAfterWalk,runningTrip;
+ int lastTrip=-500;
  int trackX;
  int rollOrigin,rollTravel;
  bool Tracking {get{return act==Run||act==Walk||act==Roll||act==Stumble;}}
@@ -45,7 +46,7 @@ partial class Mini {
  void BeginGame(Game next){
   FinishExcursion();if(!outside&&next!=Game.Roam)Toggle();
   if(toy!=null){toy.Close();toy.Dispose();toy=null;}
-  game=next;hop=-1;lastRun=runLeft=0;until=tick;started=tick;
+  game=next;hop=-1;runLeft=roomWait=0;restAfterWalk=runningTrip=false;until=tick;started=tick;
   if(next==Game.Ball||next==Game.Mouse){
    toy=new Ball(this);
    Rectangle r=Area();
@@ -85,7 +86,11 @@ partial class Mini {
   Rectangle area=Area();
   if(hop>=0){
    hop++;
-   MoveStride();if(hop>=cycle){hop=-1;if(runLeft>0)runLeft--;if(autoPlay&&game==Game.Roam&&(Left<=area.Left||Right>=area.Right)){runLeft=0;lastRun=0;int visit=edgeVisits++;Care(visit%2==0?Peek:new int[]{Climb,Slide,KickOff,Overhead}[(visit/2+species)%4]);}}
+   MoveStride();
+   if(hop>=cycle){
+    hop=-1;if(runLeft>0)runLeft--;
+    if(autoPlay&&game==Game.Roam&&(Left<=area.Left||Right>=area.Right))StartRandomAction(wallChoices);
+   }
    return;
   }
 
@@ -106,19 +111,15 @@ partial class Mini {
    distance-=Math.Sign(distance)*Width/2;
   }else{
    if(runLeft==0){
-    if(lastRun>0){
-     lastRun=0;
-     if(!autoPlay){Care(Idle);return;}
-     if((runCount++%3)==0&&tick-lastTrip>280){Care(Run);runningTrip=true;return;}
-     int[] rests={curiosity[species],5,Stretch,Butterfly,8,Look,7,Doze,3,18};
-     int next=rests[rest++%rests.Length];
-     if(next==Peek&&Math.Min(Left-area.Left,area.Right-Right)>Width)next=Look;
-     Care(next);return;
+    if(restAfterWalk){
+     if(autoPlay)StartRandomAction(desktopChoices);
+     else Care(Idle);
+     return;
     }
-    runLeft=3+rest%4;lastRun=1;
+    runLeft=random.Next(2,7);restAfterWalk=true;
     if(Left<area.Left+Width)facing=1;
     else if(Right>area.Right-Width)facing=-1;
-    else if(rest%3==1)facing=-facing;
+    else if(random.Next(3)==0)facing=-facing;
    }
    distance=facing*Width;
   }
@@ -128,11 +129,10 @@ partial class Mini {
   }
   facing=Math.Sign(distance);
   cycle=game==Game.Roam?periods[species]:Math.Max(10,periods[species]-4);
-  int stride=strides[species]*scale/3;if(game!=Game.Roam)stride=Math.Max(26,stride*3/2);
+  int stride=(int)(strides[species]*scale/3);if(game!=Game.Roam)stride=Math.Max(26,stride*3/2);
   int target=Math.Max(area.Left,Math.Min(area.Right-Width,Left+facing*Math.Min(stride,Math.Abs(distance))));
   travel=target-Left;originX=Left;hop=0;
  }
- int lastRun,rest;
  sealed class Ball:Form {
   Mini ownerPet;
   public bool grabbed;
@@ -147,7 +147,16 @@ partial class Mini {
    MouseUp+=(s,e)=>{grabbed=false;Capture=false;if(vel==0)Kick();};
   }
   protected override bool ShowWithoutActivation{get{return true;}}
-  protected override void OnPaint(PaintEventArgs e){if(ownerPet.game==Game.Mouse)e.Graphics.DrawImage(ownerPet.IconArt("toy_mouse"),0,0,39,39);else Yarn(e.Graphics,3,3,spin);}
+  protected override void OnPaint(PaintEventArgs e){
+   var art=ownerPet.PropFrame(ownerPet.game==Game.Mouse?"toy_mouse":"toy_ball",ownerPet.tick*.05);
+   var g=e.Graphics;
+   if(ownerPet.game==Game.Mouse&&vel>0){g.TranslateTransform(39,0);g.ScaleTransform(-1,1);}
+   else if(ownerPet.game==Game.Ball){
+    g.TranslateTransform(19,19);g.RotateTransform(spin*45);g.TranslateTransform(-19,-19);
+   }
+   int side=ownerPet.game==Game.Ball?32:35;
+   Stamp(g,art,FitProp(art,19,19+side/2,side,side));
+  }
   void MoveTo(int x,int y){
    Rectangle r=ownerPet.Area();
    Location=new Point(Math.Max(r.Left,Math.Min(r.Right-Width,x)),Math.Max(r.Top,Math.Min(r.Bottom-Height,y)));
@@ -163,7 +172,8 @@ partial class Mini {
    dy+=3;
    if(Bottom+dy>=r.Bottom){MoveTo(Left+vel,r.Bottom-Height);dy=dy>6?-dy/2:0;}
    else MoveTo(Left+vel,Top+dy);
-   if(vel!=0){spin++;vel-=Math.Sign(vel);Invalidate();}
+   if(vel!=0){spin+=Math.Sign(vel);vel-=Math.Sign(vel);Invalidate();}
+   else if(ownerPet.game==Game.Mouse)Invalidate();
   }
  }
  void InstallMenu(){
@@ -187,19 +197,17 @@ partial class Mini {
   string[] sizeNames={"아주 작게","작게","보통","크게"};
   for(int i=0;i<4;i++){
    int value=i+1;
-   sizes.DropDownItems.Add(sizeNames[i],null,(s,e)=>{FinishExcursion();hop=-1;ResizePetAtFloor(value);});
+   sizes.DropDownItems.Add(sizeNames[i]+"  "+value*50+"%",null,(s,e)=>SetZoom(outside,value*50));
   }
-  sizes.DropDownOpening+=(s,e)=>{for(int i=0;i<4;i++)((ToolStripMenuItem)sizes.DropDownItems[i]).Checked=scale==i+1;};
-  var pin=new ToolStripMenuItem("항상 위에");pin.Checked=true;
-  pin.Click+=(s,e)=>{TopMost=!TopMost;pin.Checked=TopMost;if(toy!=null)toy.TopMost=TopMost;};menu.Add(pin);
+  sizes.DropDownOpening+=(s,e)=>{for(int i=0;i<4;i++)((ToolStripMenuItem)sizes.DropDownItems[i]).Checked=Zoom(outside)==(i+1)*50;};
+  sizes.DropDownItems.Add("세밀하게 조절",null,(s,e)=>ShowHub(6));
+  var pin=new ToolStripMenuItem("항상 위에");
+  ContextMenuStrip.Opening+=(s,e)=>pin.Checked=pinned;
+  pin.Click+=(s,e)=>SetPinned(!pinned);menu.Add(pin);
   menu.Add("종료",null,(s,e)=>Close());
  }
- void ResizePetAtFloor(int newScale=0){
-  int center=Left+Width/2,bottom=Bottom;scale=newScale==0?scale%4+1:newScale;
-  var size=DisplaySize();
-  ResizePet(new Point(center-size.Width/2,bottom-size.Height));
- }
  protected override bool ProcessCmdKey(ref Message msg,Keys key){
+  if(!held&&HandleZoomKey(key))return true;
   if(key==Keys.Tab){Toggle();return true;}return base.ProcessCmdKey(ref msg,key);
  }
 }

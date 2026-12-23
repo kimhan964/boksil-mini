@@ -6,7 +6,7 @@
 !catalog.txt
 *.png
 !reference.png
-!foods.png
+!docs/meals.png
 !dot-rabbit.png
 !15종-시안/0?.png
 !도트돌봄/0?.png

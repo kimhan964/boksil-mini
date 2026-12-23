@@ -98,13 +98,7 @@ partial class Mini {
  }
  int started;
  int Age(){return Math.Max(0,tick-started);}
- int HopPhase(){return outside?Math.Max(0,hop):(tick%240)%16;}
- bool Hopping(){
-  if(!outside&&!autoPlay)return false;
-  if(tick<until||held||MenuOpen)return false;
-  int k=tick%240;
-  return outside?hop>=0:(k>=96&&k<112)||(k>=160&&k<176);
- }
+ bool Hopping(){return outside&&hop>=0&&tick>=until&&!held&&!MenuOpen;}
  static int Arc(int k){return k<4||k>12?0:(k-4)*(12-k);}
 }
 

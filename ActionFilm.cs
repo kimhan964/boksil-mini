@@ -124,8 +124,9 @@ partial class Mini {
          string url=WebFrame(b);int key;
          if(!lookup.TryGetValue(url,out key)){key=frames.Count;frames.Add(url);lookup.Add(url,key);}
          if(!wall||segment==(a==KickOff?Part.Jump:Part.Across))poses.Add(key);
-         int x=wall?Left-route.Left:a==Roll?Left-startX+29:room?169:155;
-         int y=wall?Top-route.Top:room?38:22;
+         int x=wall?Left-route.Left:a==Roll?Left-startX+29:room?(432-b.Width)/2:155;
+         int y=wall?Top-route.Top:room?(176-b.Height)/2:22;
+         if(room)Check(x>=0&&y>=0,"device preview bounds");
          seq.Add("["+key+","+x+","+y+"]");
          if(a==Roll){
           CheckRollFrame(b,id,t);

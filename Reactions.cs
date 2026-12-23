@@ -107,7 +107,7 @@ partial class Mini {
    var pose=reactionDots[id,k];
    int lift=Round(jumpHeights[id]*JumpLift(a,time)*width/183.0);
    if(lift>0){
-    // Reserve headroom for the upright rabbit ear, even in the 0.3x room.
+    // Reserve headroom for the upright rabbit ear in the device.
     int[] px=Pixels(pose);
     int top=Array.FindIndex(px,p=>p<0)/61;
     int last=Array.FindLastIndex(px,p=>p<0)/61;

@@ -64,9 +64,9 @@ partial class Mini {
   Check(!falling&&Bottom==r.Bottom&&act==9,"high landing");
   PetAt(50);Check(preferred,"rabbit touch");
   Toggle();Check(!outside&&Location==before,"home restoration");
-  for(int i=0;i<4;i++){
-   ResizePetAtFloor();
-   Check(Width==new[]{0,47,94,142,189}[scale]&&Height==50*scale,"device size");
+  for(int percent=MinZoom;percent<=MaxZoom;percent+=ZoomStep){
+   SetZoom(false,percent);
+   Check(Width==(141*percent+50)/100&&Height==(150*percent+50)/100,"device size");
    using(var shown=DisplayFrame())Check(shown.Size==ClientSize,"device render");
    for(int k=0;k<3;k++){
     ClickDevice(142+69*k,k==1?452:442);
@@ -76,8 +76,13 @@ partial class Mini {
    }
    OnMouseDoubleClick(new MouseEventArgs(MouseButtons.Left,2,Width/2,Height/2,0));
    Check(outside,"device double click");Toggle();
-   Toggle();Check(Width==184*scale/3,"desktop size");Toggle();
+   SetZoom(true,250-percent);
+   Toggle();
+   Check(ClientSize==new Size(184*(250-percent)/150,192*(250-percent)/150),"desktop size");
+   using(var pet=DisplayFrame())Check(pet.Size==ClientSize,"desktop render");
+   Toggle();Check(Zoom(false)==percent,"independent sizes");
   }
+  SetZoom(false,DeviceDefault);SetZoom(true,PetDefault);
   string realPath=path;
   string tmp=System.IO.Path.Combine(System.IO.Path.GetTempPath(),"BoksilMini-check-"+Guid.NewGuid().ToString("N"));
   System.IO.Directory.CreateDirectory(tmp);
@@ -86,12 +91,23 @@ partial class Mini {
    Pick(2);stats[0]=1;SavePet();
    species=0;RestoreChoice();
    Check(species==2&&stats[0]==1,"restore choice and stats");
-   bond[2]=20;growth[2]=12;placed="shelf";nick[2]="미니";autoPlay=false;
-   SaveBond();SaveBond();
-   bond[2]=growth[2]=0;placed=nick[2]="";autoPlay=true;
+   bond[2]=20;growth[2]=12;placed="shelf";wallItem="wall_clock";rugItem="play_rug";nick[2]="미니";autoPlay=false;
+   SetZoom(false,135);SetZoom(true,85);SetPinned(false);
+   lastAward.Clear();lastAward["0-pet"]=lastAward["1-pet"]=lastAward["0-hand_feed"]=DateTime.UtcNow.Ticks;
+   SaveBond();
+   System.IO.File.WriteAllLines(BondPath,System.IO.File.ReadAllLines(BondPath).Where(l=>!l.StartsWith("action|")));
    LoadBond();
-   Check(bond[2]==20&&growth[2]==12&&nick[2]=="미니"&&!autoPlay&&placed=="shelf"&&Available(Fly),"restore progress");
-   placed="";autoPlay=true;
+   Check(secrets[0].Open&&secrets[1].Count==1,"legacy action credits");
+   secrets[1].Count=2;
+   SaveBond();SaveBond();devicePercent=petPercent=100;pinned=true;
+   bond[2]=growth[2]=0;placed=wallItem=rugItem=nick[2]="";autoPlay=true;
+   foreach(var task in secrets)task.Count=0;
+   LoadBond();LoadBond();
+   Check(Available(FirstSecret)&&secrets[1].Count==2&&!Available(FirstSecret+1),"action progress reloaded once");
+   Check(devicePercent==135&&petPercent==85&&!pinned,"display options persisted");
+   SetZoom(false,DeviceDefault);SetZoom(true,PetDefault);SetPinned(true);
+   Check(bond[2]==20&&growth[2]==12&&nick[2]=="미니"&&!autoPlay&&placed=="shelf"&&wallItem=="wall_clock"&&rugItem=="play_rug"&&Available(Fly),"restore progress");
+   placed=wallItem=rugItem="";autoPlay=true;
   }finally{
    testing=true;path=realPath;dataRoot=System.IO.Path.GetDirectoryName(realPath);
    foreach(string file in new string[]{"rabbit.txt","friend-2.txt","selected.txt","companion-v1.txt","companion-v1.txt.tmp"})System.IO.File.Delete(System.IO.Path.Combine(tmp,file));
@@ -107,6 +123,11 @@ partial class Mini {
       Check(frame.Width==(outside?184:W),"frame");
       if(!outside)Check(frame.GetPixel(170,365)==(species==0?device:skin).GetPixel(170,365),"menu overlap");
      }
+     var secret=SecretFor(a);
+     if(secret!=null){
+      tick=started+Duration(secret.First)+13;
+      using(var second=Frame())Check(second.Width==(outside?184:W),"secret finale");
+     }
     }
     VerifyStride(i);Toggle();
    }
@@ -120,7 +141,69 @@ partial class Mini {
    Check(Location==here,"travel return");
   }
   Toggle();
-  Gallery();System.IO.File.WriteAllText("play-test.txt","PASS 16 pets x 2 modes x "+ActionCount+" action states. Star toggle, hop contact, follow, cursor jitter, ball chase, landing, favorite touch, sizes, return position, isolated save and reload including progress.");
+  Gallery();CheckRandomPlay();
+  System.IO.File.WriteAllText("play-test.txt","PASS random actions, cooldown, unlocks, manual priority. 16 pets x 2 modes x "+ActionCount+" action states. Star toggle, hop contact, follow, cursor jitter, ball chase, landing, favorite touch, sizes, return position, isolated save and reload including progress.");
+ }
+ void CheckRandomPlay(){
+  Check(testing&&!outside,"isolated random play");
+  Array.Clear(bond,0,bond.Length);
+  foreach(var task in secrets)task.Count=0;
+  autoPlay=false;Care(Idle);
+  for(int i=0;i<250;i++)Step();
+  Check(ActionNow()==Idle&&roomWait==0,"random off");
+  autoPlay=true;
+  var seen=new System.Collections.Generic.HashSet<int>();
+  for(int id=0;id<16;id++){
+   // Start each simulated session away from the 30-minute stat decay tick.
+   tick=100;
+   Pick(id,false);
+   int[] before=(int[])stats.Clone();
+   for(int count=0;count<32;count++){
+    int[] previous=(int[])recent.Clone();
+    tick=until-1;Step();
+    int delay=roomWait;
+    Check(delay>=30&&delay<=70,"room interval");
+    for(int n=0;n<delay;n++)Step();
+    Check(Available(act)&&Age()==0&&Array.IndexOf(roomChoices,act)>=0&&Array.IndexOf(previous,act)<0,"room draw");
+    seen.Add(act);
+   }
+   Check(stats.SequenceEqual(before)&&Points==0,"no automatic rewards");
+   Toggle();
+   var bounds=Area();
+   foreach(int[] pool in new[]{desktopChoices,wallChoices}){
+    for(int i=0;i<32;i++){
+     int[] previous=(int[])recent.Clone();
+     StartRandomAction(pool);
+     Check(Array.IndexOf(pool,act)>=0&&Array.IndexOf(previous,act)<0,"desktop draw");
+     Check(Available(act)&&act!=Roll&&act!=Fly,"locked action chosen");
+     seen.Add(act);
+     tick=until;FinishExcursion();
+     Check(bounds.Contains(Bounds),"random return");
+    }
+   }
+   Toggle();
+  }
+  Check(secrets.All(r=>r.Count==0),"random practice disabled");
+  Check(roomChoices.Concat(wallChoices).Where(Available).All(seen.Contains),"missing spontaneous action");
+  bond[0]=20;
+  for(int i=0;i<secrets.Length;i++){
+   int a=FirstSecret+i;
+   Check(roomChoices.Contains(a)&&desktopChoices.Contains(a)&&ChooseAction(new[]{a})==Idle,"locked random secret");
+   secrets[i].Count=secrets[i].Required;
+   Check(ChooseAction(new[]{a})==a,"unlocked random secret");
+  }
+  for(int i=0;i<1000;i++)seen.Add(ChooseAction(desktopChoices));
+  Check(desktopChoices.All(seen.Contains),"unlocked choices");
+  Pick(0,false);roomWait=1;
+  Care(2);int end=until;
+  while(tick+1<end){Step();Check(ActionNow()==2,"manual sleep interrupted");}
+  Step();Check(ActionNow()==Idle&&roomWait>=30,"rest after sleep");
+  Toggle();BeginGame(Game.Roam);
+  for(int i=0;i<1400;i++)Step();
+  Check(Points==20,"no desktop rewards");
+  BeginGame(Game.Follow);int last=recent[0];
+  for(int i=0;i<150;i++){tick++;OutsideTick(new Point(Left+Width/2,Top));}
+  Check(recent[0]==last&&game==Game.Follow,"follow priority");
  }
  void CheckIdentity(){
   // At rest the ears and face stay registered for every upright activity.

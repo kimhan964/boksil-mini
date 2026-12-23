@@ -7,7 +7,7 @@ partial class Mini {
  static readonly int[] standRows={53,49,49,49,49,49,49,48,49,49,49,49,48,49,48,49};
  const int DotWidth=61, DotHeight=64, DesktopWidth=183;
  static int StandingHeight(int id){return standRows[id]*6;}
- // At 94x100, adjacent drawing scales can round to different screen rows.
+ // At small window sizes, adjacent drawing scales can round to different screen rows.
  // Match the reference outline in the actual room, keeping both axes equal.
  static int RoomWidth(int id){
   if(id==0)return 188;

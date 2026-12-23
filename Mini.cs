@@ -63,7 +63,7 @@ partial class Mini:Form {
   for(int i=0;i<3;i++)if(Math.Abs(x-202-69*i)<=26&&Math.Abs(y-(i==1?534:524))<=26)return i;
   return -1;
  }
- int tick,choice,facing=1,act=-1,until,scale=2;
+ int tick,choice,facing=1,act=-1,until;
  bool outside,drag,held,testing;
  int[] stats={4,4,4};
  string[] labels={"밥 주기","목욕하기","재우기"};
@@ -74,18 +74,9 @@ partial class Mini:Form {
  int ActionNow(){
   if(outside&&held&&drag)return tick-grip>=40?Struggle:Carry;if(outside&&falling)return Carry;
   if(tick<until)return act;
-  if(outside||!autoPlay)return 3;
-  int routine=tick%1200;
-  if(routine>=340&&routine<432)return Doze;
-  if(routine>=575&&routine<675)return Butterfly;
-  if(routine>=1100&&routine<1146)return Stretch;
-  if(routine>=245&&routine<321)return 6;
-  if(routine>=487&&routine<552)return 7;
-  if(routine>=735&&routine<805)return 5;
-  if(routine>=980&&routine<1042)return 8;
-  int phase=tick%240;
-  if(tick<80&&until==0&&species==0)return 0;
-  return !Hopping()&&phase>=185&&phase<225?4:3;
+  // Keep the original carrot scene on first launch.
+  if(!outside&&autoPlay&&tick<80&&until==0&&species==0)return 0;
+  return Idle;
  }
  Bitmap Frame(){
   Bitmap b=new Bitmap(outside?184:W,outside?192:H);
@@ -93,9 +84,12 @@ partial class Mini:Form {
    g.Clear(Color.Magenta);
    int a=ActionNow();if(a==5&&species==0)a=0;
    if(!outside){
-    if(food>=0&&a==0&&tick<until){g.DrawImageUnscaled(species==0?room:skin,0,0);DrawAction(g,species,0,Age()*.05,212,332,155,false);Dish(g,food,212,332);return b;}
-    g.DrawImageUnscaled(species!=0?skin:a==0?device:room,0,0);
-    if(a==0&&species==0){if(Age()%24!=0)g.DrawImageUnscaled(motion[5].At(Age(),false),144,170);return b;}
+    int roomX=RoomCenter(a);
+    bool originalMeal=a==0&&species==0&&!Decorated&&serving==null;
+    g.DrawImageUnscaled(species!=0?skin:originalMeal?device:room,0,0);
+    DrawRoomItems(g,a);
+    if(a==1&&placed=="bathtub"){DrawTub(g,(Age()+fraction)*.05);return b;}
+    if(originalMeal){if(Age()%24!=0)g.DrawImageUnscaled(motion[5].At(Age(),false),144,170);return b;}
     if(a==2){
      var windowState=g.Save();if(species!=0){g.TranslateTransform(16,35);g.ScaleTransform(.91f,.87f);}
      using(Brush sky=new SolidBrush(Color.FromArgb(73,78,131))){
@@ -109,35 +103,34 @@ partial class Mini:Form {
      }
     }
    }
-   if(!outside&&a!=Bed&&a!=Sofa&&placed!="")g.DrawImage(IconArt(placed),97,265,68,68);
-   if(species!=0&&a>=0&&a<3&&(a!=0||food<0||tick>=until)){
-    if(outside&&facing<0){g.TranslateTransform(184,0);g.ScaleTransform(-1,1);}
-    DrawCare(g,species,a,(Age()+fraction)*.05,outside?92:212,outside?183:332,outside?176:156,false);
-    return b;
-   }
-   if(a!=1&&a!=2&&(a!=0||food>=0&&tick<until)){
+   if(serving!=null&&tick<until&&(a==0||a==Drink)){
     if(outside&&facing<0){g.TranslateTransform(184,0);g.ScaleTransform(-1,1);}
     if(!outside)g.SetClip(new Rectangle(91,species==0?168:189,242,species==0?179:147));
-    int center=outside?92:212;
+    DrawMeal(g,outside?92:RoomCenter(a),outside?183:species==0?339:333);
+    return b;
+   }
+   if(species!=0&&a>=0&&a<3){
+    if(outside&&facing<0){g.TranslateTransform(184,0);g.ScaleTransform(-1,1);}
+    DrawCare(g,species,a,(Age()+fraction)*.05,outside?92:RoomCenter(a),outside?183:332,outside?176:156,false);
+    return b;
+   }
+   if(a!=1&&a!=2&&a!=0){
+    if(outside&&facing<0){g.TranslateTransform(184,0);g.ScaleTransform(-1,1);}
+    if(!outside)g.SetClip(new Rectangle(91,species==0?168:189,242,species==0?179:147));
+    int center=outside?92:RoomCenter(a);
     // Recenter during the push-up, before the standing frame snaps to the room grid.
     if(a==Stumble&&!outside)center+=Round(18*Ease(Age()/21.0)-9*Ease((Age()-36)/15.0))-9;
-    int current=a==3&&tick>=until?Idle:a;
+    int current=a;
     double timeS=(Age()+fraction)*.05;
-    if(current==Idle&&Hopping()){current=Walk;timeS=(outside?Pace:HopPhase()+fraction)/16*1.1;}
-    if(tick>=until){
-     // Scheduled actions need a local clock, independent of the last click.
-     int origin=a==Doze?340:a==Butterfly?575:a==Stretch?1100:a==5?735:a==7?487:a==8?980:a==6?245:-1;
-     if(origin>=0)timeS=(tick%1200-origin+fraction)*.05;
-    }
+    if(current==Idle&&Hopping()){current=Walk;timeS=Pace/16*1.1;}
     DrawAction(g,species,current,timeS,center,outside?183:species==0?339:333,outside?176:156,false);
     if(a==3&&preferred&&tick<until)Star(g,center-52,outside?59:216);
-    if(food>=0&&(a==Drink||a==0)&&tick<until)Dish(g,food,center,outside?183:332);
     return b;
    }
    Bitmap original=motion[a].At(Age(),false);
    int h=a==2?148:a==1?169:168;
    int w=Round(h*(double)original.Width/original.Height);
-   int cx=outside?92:212,foot=outside?183:species==0?339:333;
+   int cx=outside?92:RoomCenter(a),foot=outside?183:species==0?339:333;
    if(outside&&facing<0){g.TranslateTransform(184,0);g.ScaleTransform(-1,1);}
    if(!outside)g.SetClip(Rectangle.FromLTRB(96,species==0?168:species<=5?189:181,328,species==0?347:336));
    g.InterpolationMode=InterpolationMode.NearestNeighbor;
@@ -147,9 +140,12 @@ partial class Mini:Form {
   return b;
  }
  Bitmap Render(int factor){
+  return Render(new Size((outside?184:W)*factor/3,(outside?192:H)*factor/3));
+ }
+ Bitmap Render(Size target){
   using(Bitmap original=Frame())
   using(Bitmap b=InDots(original,outside?61:157,outside?64:167,true)){
-   Bitmap z=new Bitmap(original.Width*factor/3,original.Height*factor/3);
+   Bitmap z=new Bitmap(target.Width,target.Height);
    using(Graphics output=Graphics.FromImage(z)){
     output.Clear(Color.Magenta);
     output.InterpolationMode=InterpolationMode.NearestNeighbor;
@@ -159,13 +155,8 @@ partial class Mini:Form {
    return z;
   }
  }
- // Only the device is 30% of the previous window size. Preserve the desktop
- // pet's native dot grid and the full-size reference renders used for review.
- Size DisplaySize(){
-  return outside?new Size(184*scale/3,192*scale/3):new Size(Round(W*scale*.3/3),Round(H*scale*.3/3));
- }
  Bitmap DisplayFrame(){
-  if(outside)return Render(scale);
+  if(outside)return Render(ClientSize);
   using(var source=Frame())return InDots(source,ClientSize.Width,ClientSize.Height,true);
  }
  Point ArtPoint(Point p){
@@ -194,19 +185,20 @@ partial class Mini:Form {
   Place(p);Invalidate();
  }
  void Toggle(){
-  FinishExcursion();held=drag=Capture=falling=false;preferred=false;lastRun=0;facing=1;if(!outside)home=Location;
+  FinishExcursion();held=drag=Capture=falling=false;preferred=false;facing=1;if(!outside)home=Location;
   outside=!outside;
   var size=DisplaySize();
   ResizePet(outside?new Point(home.X+(Width-size.Width)/2,Screen.FromControl(this).WorkingArea.Bottom-size.Height):home);
   BeginGame(Game.Roam);hint.RemoveAll();
  }
  void Care(int n){
-  FinishExcursion();food=-1;runningTrip=false;
+  FinishExcursion();serving=null;runningTrip=false;
+  roomWait=0;runLeft=0;restAfterWalk=false;
   hop=-1;preferred=false;started=tick;act=n;until=tick+Duration(n);
   if(outside&&Tracking){
    trackX=Left;
    if(n==Roll){
-    var area=Area();int distance=126*scale;
+    var area=Area();int distance=Round(126*scale);
     int l=Left-area.Left,r=area.Right-Right;
     if((facing>0?r:l)<distance)facing=r>=l?1:-1;
     rollOrigin=Left;rollTravel=facing*Math.Max(0,Math.Min(distance,facing>0?r:l));
@@ -226,7 +218,7 @@ partial class Mini:Form {
   Perform(3);
   int part=y<84?0:y<127?1:y<157?2:3;
   preferred=part==likes[species];
-  if(preferred&&!testing)hint.Show(parts[part]+" 쓰담이 제일 좋아!",this,Width/3,5,1300);
+  if(preferred&&!testing&&DateTime.UtcNow.Ticks>=unlockNoticeUntil)hint.Show(parts[part]+" 쓰담이 제일 좋아!",this,Width/3,5,1300);
  }
  void Next(){choice=(choice+1)%3;Invalidate();}
  void Step(){
@@ -234,6 +226,7 @@ partial class Mini:Form {
   tick++;
   if(tick%36000==0)for(int i=0;i<3;i++) stats[i]=Math.Max(0,stats[i]-1);
   if(outside){if(edgeSide!=0&&tick>=until)FinishExcursion();OutsideTick(Cursor.Position);}
+  else RoomTick();
   Invalidate();
  }
  void RestoreChoice(){
@@ -249,10 +242,11 @@ partial class Mini:Form {
   catch(IOException){}catch(UnauthorizedAccessException){}
  }
  Mini(bool test){
+  random=test?new Random(731):new Random();
   testing=test;LoadCompanion();LoadArt();InitMotion();LoadAtlas();
   ReadStats();
   Text="복슬복슬 미니";FormBorderStyle=FormBorderStyle.None;StartPosition=FormStartPosition.Manual;
-  TopMost=true;BackColor=TransparencyKey=Color.Magenta;DoubleBuffered=true;
+  TopMost=pinned;BackColor=TransparencyKey=Color.Magenta;DoubleBuffered=true;
   AutoScaleMode=AutoScaleMode.None;Cursor=Cursors.Hand;
   Rectangle r=Screen.PrimaryScreen.WorkingArea;
   var size=DisplaySize();
@@ -268,7 +262,9 @@ partial class Mini:Form {
    }else{
     var p=ArtPoint(e.Location);
     int x=p.X+60,y=p.Y+82;
-    int button=ControlAt(x,y);string msg=outside?"더블클릭으로 귀가 · 우클릭으로 놀이 선택":StarZone(x,y)?"바탕화면에 꺼내기":x>=144&&x<=204&&y>=353&&y<=398?"책 읽기":button>=0?labels[button]+"  "+stats[button]+"/5":"더블클릭으로 꺼내기 · 우클릭으로 단짝과 놀이 선택";
+    int button=ControlAt(x,y);string msg=outside?"더블클릭으로 귀가 · 우클릭으로 놀이 선택":StarZone(x,y)?"바탕화면에 꺼내기":OriginalBooks(x,y)?"책 읽기":button>=0?labels[button]+"  "+stats[button]+"/5":"더블클릭으로 꺼내기 · 우클릭으로 단짝과 놀이 선택";
+    string item=ItemAt(p);
+    if(item!="")msg=homeItems.Find(row=>row[1]==item)[2]+" 사용하기";
     if(hint.GetToolTip(this)!=msg)hint.SetToolTip(this,msg);
    }
   };
@@ -278,13 +274,17 @@ partial class Mini:Form {
    var p=ArtPoint(e.Location);
    int x=p.X+60,y=p.Y+82;
    if(outside){PetAt(y-82);return;}
-   int button=ControlAt(x,y);if(button>=0)Perform(button);else if(placed!=""&&x>=157&&x<=225&&y>=347&&y<=415)UseFurniture(placed);else if(StarZone(x,y))Toggle();else if(x>=144&&x<=204&&y>=353&&y<=398)Perform(6);else if(y>=250&&y<430&&x>=165&&x<=380)PetAt(y-240);
+   int button=ControlAt(x,y);string item=ItemAt(p);
+   if(button>=0)Perform(button);else if(item!="")UseFurniture(item);else if(StarZone(x,y))Toggle();else if(OriginalBooks(x,y))Perform(6);else if(y>=250&&y<430&&x>=165&&x<=380)PetAt(y-240);
   };
   MouseDoubleClick+=(s,e)=>{
    var p=ArtPoint(e.Location);
    if(e.Button==MouseButtons.Left&&(outside||(p.X>=85&&p.X<=340&&p.Y>=158&&p.Y<=344))){held=false;Capture=false;Toggle();}
   };
   KeyDown+=(s,e)=>{if(e.KeyCode==Keys.Space)Perform(3);if(e.KeyCode==Keys.Right)Next();if(e.KeyCode==Keys.Enter)Perform(choice);if(e.KeyCode==Keys.B)ShowHub(4);if(e.KeyCode==Keys.Escape)Close();};
+  MouseWheel+=(s,e)=>{
+   if(!held&&(ModifierKeys&Keys.Control)!=0)AdjustZoom(Math.Sign(e.Delta)*ZoomStep);
+  };
   timer.Interval=16;timer.Tick+=(s,e)=>AdvanceTime();
   Shown+=(s,e)=>{clock.Start();timer.Start();};FormClosed+=(s,e)=>{timer.Stop();SavePet();SaveBond();if(toy!=null)toy.Dispose();};
  }
@@ -293,6 +293,9 @@ partial class Mini:Form {
   SetProcessDPIAware();Application.EnableVisualStyles();
   bool test=args.Length>0&&args[0]=="--test";
   using(Mini f=new Mini(test)){
+   // Export sheets and their pixel checks use a fixed 122 x 128 reference grid.
+   if(test&&args.Length>1&&(args[1]=="--actions"||args[1]=="--flow"||args[1]=="--wall-film"||args[1]=="--motion"))
+    f.petPercent=100;
    if(test&&args.Length>1&&args[1]=="--actions"){f.ActionFilm();return;}
    if(test&&args.Length>1&&args[1]=="--original"){f.ReviewOriginal();return;}
    if(test&&args.Length>1&&args[1]=="--motion"){f.CheckMotions();return;}
@@ -304,9 +307,9 @@ partial class Mini:Form {
    if(test&&args.Length>1&&args[1]=="--shells"){f.ShellPreview();return;}
    if(!test){Application.Run(f);return;}
    f.Show();Application.DoEvents();f.timer.Stop();f.Hide();f.fraction=0;
-   bool ok=f.ClientSize==new Size(94,100);
+   bool ok=f.ClientSize==new Size(141,150);
    using(var screen=f.DisplayFrame())screen.Save("device-size.png");
-   f.scale=3;f.ResizePet(f.Location);
+   f.petPercent=150;f.ResizePet(f.Location);
    using(Bitmap sheet=new Bitmap(W*2,H*2))
    using(Graphics canvas=Graphics.FromImage(sheet)){
     canvas.Clear(Color.FromArgb(204,224,220));

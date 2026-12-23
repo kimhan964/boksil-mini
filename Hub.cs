@@ -20,15 +20,12 @@ partial class Mini {
   }
   hub.Page(tab);hub.Activate();
  }
- void Dish(Graphics g,int id,int cx,int y){
-  g.DrawImage(foodSheet,new Rectangle(cx-28,y-43,56,50),new Rectangle(id%10*64,id/10*64,64,64),GraphicsUnit.Pixel);
- }
  void UseFurniture(string id){
   var entry=homeItems.Find(r=>r[1]==id);
   if(entry==null||int.Parse(entry[3])>Points)return;
   if(id=="toy_mouse"||id=="toy_ball"){Perform(id=="toy_mouse"?MouseToy:BallToy);return;}
   if(outside)Toggle();
-  placed=id;SaveBond();
+  SetSlot(Slot(id),id);SaveBond();
   switch(id){
    case "daybed":Perform(Bed);break;
    case "toy_plush":Perform(Plush);break;
@@ -43,25 +40,26 @@ partial class Mini {
    default:Perform(Look);Earn("decorate");break;
   }
  }
- class Hub:Form {
-  Mini m; int page,selected,previewAnimal,foodGroup;
+ partial class Hub:Form {
+  Mini m; int page,selected,previewAnimal,decorGroup;
   bool paused,flip;double elapsed;DateTime last;
   Panel body;Timer timer=new Timer();
   Label title,summary,progress,status,description;
-  Button run,pause;ComboBox picker;
+  Button run,pause,practice;ComboBox picker;
   PictureBox preview;
   List<Button> tiles=new List<Button>();
-  static Color Paper=ColorTranslator.FromHtml("#faf8f3"),Ink=ColorTranslator.FromHtml("#59493d"),Honey=ColorTranslator.FromHtml("#ead4bd"),Pale=ColorTranslator.FromHtml("#f2f0e9"),Mint=ColorTranslator.FromHtml("#deecdf");
-  static Font Small=new Font("Malgun Gothic",9),Strong=new Font("Malgun Gothic",10,FontStyle.Bold),Big=new Font("Malgun Gothic",14,FontStyle.Bold);
+  static Color Paper=ColorTranslator.FromHtml("#fff8ed"),Ink=ColorTranslator.FromHtml("#5b3931"),Honey=ColorTranslator.FromHtml("#ffd7b7"),Pale=ColorTranslator.FromHtml("#f8ecdd"),Mint=ColorTranslator.FromHtml("#cdebdc");
+  // The game is DPI aware and the hub uses pixel coordinates throughout.
+  static Font Small=new Font("Malgun Gothic",12,GraphicsUnit.Pixel),Strong=new Font("Malgun Gothic",14,FontStyle.Bold,GraphicsUnit.Pixel),Big=new Font("Malgun Gothic",19,FontStyle.Bold,GraphicsUnit.Pixel);
   public Hub(Mini owner){
-   m=owner;Text="복슬복슬 미니 · 함께하는 하루";BackColor=Paper;ForeColor=Ink;Font=Small;
+   m=owner;DoubleBuffered=true;Text="복슬복슬 미니 · 함께하는 하루";BackColor=Paper;ForeColor=Ink;Font=Small;
    AutoScaleMode=AutoScaleMode.None;FormBorderStyle=FormBorderStyle.FixedSingle;MaximizeBox=false;MinimizeBox=false;ShowInTaskbar=false;
-   StartPosition=FormStartPosition.Manual;ClientSize=new Size(634,Math.Min(698,m.Area().Height-62));
+   StartPosition=FormStartPosition.Manual;ClientSize=new Size(634,Math.Min(670,m.Area().Height-46));
    KeyPreview=true;KeyDown+=(s,e)=>{if(e.KeyCode==Keys.Escape)Hide();};
    FormClosing+=(s,e)=>{if(e.CloseReason==CloseReason.UserClosing){e.Cancel=true;Hide();}};
    timer.Interval=50;timer.Tick+=(s,e)=>{
     var now=DateTime.UtcNow;if(!paused)elapsed+=(now-last).TotalSeconds;last=now;
-    if(preview!=null&&!preview.IsDisposed)preview.Invalidate();
+    if(preview!=null&&!preview.IsDisposed){preview.Invalidate();UpdatePractice();}
    };
    VisibleChanged+=(s,e)=>{last=DateTime.UtcNow;timer.Enabled=Visible;};
    Disposed+=(s,e)=>timer.Dispose();
@@ -70,24 +68,8 @@ partial class Mini {
    while(parent.Controls.Count>0){var c=parent.Controls[0];parent.Controls.Remove(c);c.Dispose();}
   }
   Label Txt(Control parent,string value,int x,int y,int w,int h,Font font=null){
-   var l=new Label{Text=value,Bounds=new Rectangle(x,y,w,h),TextAlign=ContentAlignment.MiddleLeft,Font=font??Small,ForeColor=Ink,BackColor=Color.Transparent,AutoEllipsis=true};
+   var l=new Label{Text=value,UseMnemonic=false,Bounds=new Rectangle(x,y,w,h),TextAlign=ContentAlignment.MiddleLeft,Font=font??Small,ForeColor=Ink,BackColor=Color.Transparent,AutoEllipsis=true};
    parent.Controls.Add(l);return l;
-  }
-  Button Btn(Control parent,string text,int x,int y,int w,int h,Action action,Color? tint=null){
-   var b=new Button{Text=text,Bounds=new Rectangle(x,y,w,h),Font=Small,ForeColor=Ink,BackColor=tint??Color.White,FlatStyle=FlatStyle.Flat,Cursor=Cursors.Hand,UseVisualStyleBackColor=false};
-   b.FlatAppearance.BorderSize=0;b.FlatAppearance.MouseOverBackColor=Honey;b.Click+=(s,e)=>action();
-   b.Resize+=(s,e)=>RoundBox(b);parent.Controls.Add(b);RoundBox(b);return b;
-  }
-  void RoundBox(Control c){
-   using(var p=new GraphicsPath()){
-    int w=c.Width-1,h=c.Height-1;
-    p.AddArc(0,0,20,20,180,90);p.AddArc(w-20,0,20,20,270,90);p.AddArc(w-20,h-20,20,20,0,90);p.AddArc(0,h-20,20,20,90,90);p.CloseFigure();
-    var old=c.Region;c.Region=new Region(p);if(old!=null)old.Dispose();
-   }
-  }
-  void SmallIcon(Button b,string key,int size){
-   b.Image=new Bitmap(m.IconArt(key),size,size);b.TextImageRelation=TextImageRelation.ImageBeforeText;
-   b.Disposed+=(s,e)=>b.Image.Dispose();
   }
   void Play(int a){Hide();m.Perform(a);}
   Panel PageBody(int top){
@@ -97,13 +79,15 @@ partial class Mini {
   void Go(int n){BeginInvoke((Action)(()=>Page(n)));}
   public void Page(int n){
    SuspendLayout();page=n;preview=null;tiles.Clear();Clear(this);previewAnimal=m.species;
-   var portrait=new PictureBox{Bounds=new Rectangle(17,8,65,68),SizeMode=PictureBoxSizeMode.Zoom,Image=m.species==0?m.poses[3]:m.friend};Controls.Add(portrait);
-   title=Txt(this,m.LabelFor(m.species),91,8,235,32,Big);
+   var portrait=new PictureBox{Bounds=new Rectangle(16,8,64,63),BackColor=Rose};Controls.Add(portrait);RoundBox(portrait);
+   portrait.Paint+=(sender,args)=>m.DrawAction(args.Graphics,previewAnimal,Idle,0,32,60,59,true);
+   title=Txt(this,m.LabelFor(m.species),91,6,197,33,Big);
    int points=m.growth[m.species];
-   summary=Txt(this,(points>=36?"성체":points>=12?"중간":"새끼")+"  ·  교감 "+m.bond[m.species]+"     우리 집 교감 "+m.Points,93,40,300,26);
-   Btn(this,n==4?"목록으로":"이름 짓기",347,19,83,37,()=>{if(n==4)Go(3);else NamePet();},Pale);
-   picker=new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList,Font=Strong,Bounds=new Rectangle(441,24,168,36)};
-   if(n==4){portrait.Image=null;portrait.Paint+=(sender,args)=>m.DrawAction(args.Graphics,previewAnimal,Idle,0,32,64,65,true);}
+   summary=Txt(this,(points>=36?"성체":points>=12?"중간":"새끼")+"   ·   교감 "+m.bond[m.species]+"   ·   우리 집 "+m.Points,92,39,247,26,Caption);
+   summary.ForeColor=Soft;
+   var edit=IconBtn(this,"","edit",288,14,38,32,NamePet,Pale,22);edit.AccessibleName="이름 짓기";
+   edit.Visible=n!=4;
+   picker=new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList,Font=Strong,Bounds=new Rectangle(339,24,155,32),AccessibleName="단짝 선택"};
    for(int i=0;i<16;i++)picker.Items.Add(m.LabelFor(i));
    picker.SelectedIndex=m.species;Controls.Add(picker);
    picker.SelectionChangeCommitted+=(s,e)=>{
@@ -111,13 +95,15 @@ partial class Mini {
     if(page==4){previewAnimal=id;portrait.Invalidate();RefreshCards();SelectCard(selected);return;}
     m.Pick(id);Go(page);
    };
-   string[] tabs={"함께하기","식탁 준비","집 꾸미기","생활 기록"};
-   string[] icons={"together","table","home","journal"};
-   for(int i=0;i<4;i++){
-    int j=i;var tab=Btn(this,tabs[i],15+i*152,78,145,44,()=>Go(j),(n==i||n==4&&i==3||n==5&&i==0)?Honey:Pale);
-    SmallIcon(tab,"ui-"+icons[i],30);
+   IconBtn(this,"크기 설정","gear",505,15,113,44,()=>Go(6),n==6?Rose:Pale,26);
+   int[] order={0,5,1,2,4,3};
+   string[] tabs={"홈","행동","식탁","꾸미기","도감","기록"};
+   string[] icons={"ui-together","toy-basket","ui-table","ui-home","reading-book","ui-journal"};
+   for(int i=0;i<order.Length;i++){
+    int j=order[i];var tab=IconBtn(this,tabs[i],icons[i],15+i*102,80,96,44,()=>Go(j),n==j?Rose:Pale,28);
+    if(n==j)tab.ForeColor=Color.FromArgb(131,49,49);
    }
-   if(n==4)Codex();else if(n==5)Daily();else if(n==2)Furnish();else if(n==1)Meals();else if(n==3)Journal();else Together();
+   if(n==6)Options();else if(n==4)Codex();else if(n==5)Daily();else if(n==2)Furnish();else if(n==1)Meals();else if(n==3)Journal();else Together();
    ResumeLayout(true);
   }
   void NamePet(){
@@ -131,122 +117,303 @@ partial class Mini {
   }
   void Together(){
    body=PageBody(136);
-   Txt(body,"오늘은 무얼 해볼까?",8,0,410,36,Big);
-   Btn(body,m.outside?"기기 안으로 돌아가기":"바탕화면에 꺼내기",4,46,284,51,()=>{Hide();m.Toggle();},Mint);
-   Btn(body,"다양한 행동",298,46,284,51,()=>Go(5),Honey);
-   Btn(body,"행동 도감",4,105,284,51,()=>Go(4),Honey);
-   Btn(body,tricks[m.species],298,105,284,51,()=>Play(5));
-   Txt(body,"놀이감 꺼내기",8,170,490,31,Strong);
-   string[] labels={"도토리 오뚝이","마우스 산책","포근한 러그 놀이","실뜨개 공 굴리기","생쥐 따라잡기","당근 애착 인형"};
+   IconBtn(body,m.outside?"기기로 돌아가기":"바탕화면에 꺼내기",m.outside?"device":"screen",4,4,218,54,()=>{Hide();m.Toggle();},Mint,32).Font=Strong;
+   IconBtn(body,"자유 산책","pose-"+Run,230,4,162,54,()=>{Hide();if(!m.outside)m.Toggle();else m.BeginGame(Game.Roam);},Sky,42);
+   IconBtn(body,tricks[m.species],"pose-"+(m.species==0?0:5),400,4,180,54,()=>Play(5),Butter,43);
+   ZoomRow(m.outside,71);
+   Txt(body,"돌보기",6,125,185,33,Big);
+   Txt(body,"단짝을 돌보면 교감이 쌓여요",245,127,334,28).TextAlign=ContentAlignment.MiddleRight;
+   string[] care={"밥 주기","목욕하기","재우기","쓰다듬기"};
+   Color[] tints={Color.FromArgb(255,237,191),Sky,Color.FromArgb(235,226,255),Color.MistyRose};
+   for(int i=0;i<4;i++){
+    int a=i;var b=IconBtn(body,care[i],"pose-"+i,4+i*146,165,138,99,()=>Play(a),tints[i],62);
+    b.TextImageRelation=TextImageRelation.ImageAboveText;
+   }
+   Txt(body,"장난감 상자",6,277,300,35,Big);
+   Txt(body,"우리 집 교감  "+m.Points,310,280,269,30,Caption).TextAlign=ContentAlignment.MiddleRight;
+   string[] labels={"도토리 오뚝이","마우스 산책","러그 놀이","실뜨개 공","생쥐 따라잡기","당근 인형"};
+   string[] keys={"acorn","cursor","play_rug","toy_ball","toy_mouse","toy_plush"};
    int[] req={0,0,0,4,10,0};int[] acts={Acorn,-1,11,BallToy,MouseToy,Plush};
    for(int i=0;i<labels.Length;i++){
     int k=i;bool open=m.Points>=req[k];
-    Btn(body,labels[i]+(open?"":"   ·   잠김 "+m.Points+"/"+req[k]),4+i%2*294,209+i/2*48,284,41,()=>{
+    var b=IconBtn(body,labels[i]+(open?"":"\n잠김  "+m.Points+" / "+req[k]),keys[i],4+i%3*195,320+i/3*73,186,65,()=>{
      if(!open){selected=k==3?20:21;Go(4);return;}
      Hide();if(k==1)m.BeginGame(Game.Follow);else m.Perform(acts[k]);
-    },open?Color.White:Pale);
+    },open?Color.White:Pale,44);
+    if(!open)b.ForeColor=Soft;
    }
-   Btn(body,"자유롭게 뛰어놀기",4,362,284,42,()=>{Hide();if(!m.outside)m.Toggle();else m.BeginGame(Game.Roam);});
-   Btn(body,"크기 · 항상 위 · 종료",298,362,284,42,()=>{Hide();m.quickMenu=true;try{m.ContextMenuStrip.Show(Cursor.Position);}finally{m.quickMenu=false;}});
-   Txt(body,"쓰다듬기와 마우스 산책 +1   ·   직접 먹이기와 공놀이 +2\n모든 친구가 교감을 함께 모아요. 해금해도 점수는 그대로예요.",8,412,560,58);
+   var next=m.secrets[m.NextSecret()-m.FirstSecretCard];
+   string tip=next.Open?"비밀 행동을 모두 배웠어요!   ·   도감 열기":"다음 비밀 행동   ·   "+next.Name+"     "+next.Task+"  "+next.Count+" / "+next.Required+"회    ›";
+   IconBtn(body,tip,"reading-book",4,470,576,43,ShowSecrets,Butter);
+  }
+  void ShowSecrets(){
+   BeginInvoke((Action)(()=>{
+    int target=m.NextSecret();selected=target;Page(4);
+    ((ComboBox)Controls["filter"]).SelectedItem=SecretGroup;
+    SelectCard(target);body.ScrollControlIntoView(tiles[target]);
+   }));
   }
   void Daily(){
-   body=PageBody(133);Txt(body,"다양한 행동",6,0,350,36,Big);
-   var auto=new CheckBox{Text="쉬는 동안 다양한 행동 스스로 하기",Checked=m.autoPlay,Bounds=new Rectangle(294,4,285,30)};body.Controls.Add(auto);
+   body=PageBody(133);Txt(body,"행동 고르기",6,0,270,36,Big);
+   var auto=new CheckBox{Text="쉬는 동안 무작위 행동",Checked=m.autoPlay,Bounds=new Rectangle(383,4,199,30)};body.Controls.Add(auto);
    auto.CheckedChanged+=(s,e)=>{m.autoPlay=auto.Checked;m.SaveBond();};
    int[] ids={Climb,Slide,Overhead,KickOff,Peek,Stumble,Run,11,8,4,Look,Drink,7,6,Sprout,Pajama,Leaf,Roll,Fly,Spin,Butterfly,Stretch,Doze};
-   string[] text={"벽을 짚고 오르내리기","벽에 매달렸다 주르륵","구슬 그네로 화면 건너기","벽을 차고 폴짝","화면 가장자리 빼꼼","앗, 넘어졌다 일어나기","신나게 달리기","폴짝 점프","기분 좋은 춤","잠깐 토라지기","궁금해서 빼꼼","차 한 모금","작은 노래","책 읽고 공부","새싹 돌보기","잠옷 입고 꾸벅","나뭇잎 방패 놀이","데굴데굴 굴러가기","대나무 프로펠러 비행","폴짝폴짝 춤","나비 따라가기","기지개","꾸벅꾸벅"};
+   string[] text={"벽 오르내리기","주르륵 미끄럼","구슬 그네","벽 차고 폴짝","가장자리 빼꼼","넘어졌다 일어나기","신나게 달리기","폴짝 점프","기분 좋은 춤","잠깐 토라지기","궁금해서 빼꼼","차 한 모금","작은 노래","책 읽고 공부","새싹 돌보기","잠옷 입기","나뭇잎 방패","데굴데굴 구르기","프로펠러 비행","폴짝폴짝 춤","나비 따라가기","기지개","꾸벅꾸벅"};
    for(int i=0;i<ids.Length;i++){
     int a=ids[i];bool open=m.Available(a);
-    Btn(body,text[i]+(open?"":"  ·  잠김 "+m.Points+"/"+(a==Roll?8:20)),4+i%2*293,98+i/2*48,284,41,()=>{if(open)Play(a);else{selected=a==Roll?13:14;Go(4);}},open?OnWall(a)?Mint:Color.White:Pale);
+    IconBtn(body,text[i]+(open?"":"\n잠김  "+m.Points+" / "+(a==Roll?8:20)),open?"pose-"+a:"lock",4+i%3*195,104+i/3*66,186,59,()=>{if(open)Play(a);else{selected=a==Roll?13:14;Go(4);}},open?OnWall(a)?Mint:Color.White:Pale,open?47:30);
    }
-   Btn(body,"달리다가 넘어지기",4,46,577,44,()=>{Play(Run);m.runningTrip=true;},Honey);
+   IconBtn(body,"달리다가 넘어지기","pose-"+Stumble,4,43,284,53,()=>{Play(Run);m.runningTrip=true;},Butter,45).Font=Strong;
+   IconBtn(body,"비밀 행동   "+m.secrets.Count(r=>r.Open)+" / "+m.secrets.Length,"reading-book",296,43,284,53,ShowSecrets,Rose,34).Font=Strong;
   }
   void Meals(){
-   Txt(this,"식탁 준비",20,134,190,39,Big);
-   string[] filters={"전체","정식","간식","음료"};
-   for(int i=0;i<4;i++){int k=i;Btn(this,filters[i],228+i*97,134,90,36,()=>{foodGroup=k;Go(1);},foodGroup==k?Honey:Pale);}
-   body=PageBody(185);int j=0;
-   for(int i=0;i<m.foods.Count;i++){
-    int k=i;var spec=m.foods[k];if(foodGroup!=0&&spec[3]!=filters[foodGroup])continue;
-    var b=Btn(body,spec[2],j%3*196, j/3*90,188,82,()=>{Hide();m.Care(spec[3]=="음료"?Drink:0);m.food=k;m.Earn("hand_feed");});
-    var img=new Bitmap(46,46);using(Graphics g=Graphics.FromImage(img))m.Dish(g,k,23,45);
-    b.Image=img;b.TextImageRelation=TextImageRelation.ImageAboveText;b.Disposed+=(s,e)=>img.Dispose();j++;
+   Txt(this,"미니 식탁",20,132,170,39,Big);
+   Txt(this,"직접 먹이기  +2   ·   같은 단짝은 8초마다 교감이 쌓여요",200,135,398,33,Caption).TextAlign=ContentAlignment.MiddleRight;
+   body=PageBody(174);
+   string[] groups={"정식","간식","음료"};
+   Color[] tints={Butter,Rose,Sky};
+   for(int row=0;row<groups.Length;row++){
+    int top=row*157;
+    var label=Txt(body,groups[row],4,top,65,28,Strong);
+    label.TextAlign=ContentAlignment.MiddleCenter;label.BackColor=tints[row];RoundBox(label);
+    int col=0;
+    foreach(var meal in menuMeals.Where(item=>(int)item.Group==row)){
+     var b=Btn(body,meal.Name,4+col++*195,top+34,186,112,()=>{Hide();m.Feed(meal);});
+     var img=new Bitmap(72,71);
+     using(var g=Graphics.FromImage(img))meal.Draw(g,36,34+meal.Art.Height*3/2);
+     b.Image=img;b.TextImageRelation=TextImageRelation.ImageAboveText;
+     b.Disposed+=(s,e)=>img.Dispose();
+    }
+   }
+  }
+  public void CheckMeals(){
+   m.Check(m.testing&&!m.outside,"isolated meal check");
+   m.Pick(0,false);Show();Page(1);
+   m.Check(body.Controls.OfType<Button>().Count()==9&&menuMeals.Length==9,"compact menu");
+   var progress=m.secrets.Single(r=>r.Key=="hand_feed");
+   progress.Count=0;
+   using(var sheet=new Bitmap(3*240,3*166))
+   using(var g=Graphics.FromImage(sheet)){
+    g.Clear(Color.FromArgb(207,231,224));
+    for(int i=0;i<menuMeals.Length;i++){
+     var meal=menuMeals[i];
+     m.Check(Pixels(meal.Art).All(p=>p==0||(uint)p>>24==255),"food edges "+meal.Name);
+     int x=i%3*240,y=i/3*166,before=m.Points;
+     m.lastAward.Remove("0-hand_feed");
+     Show();body.Controls.OfType<Button>().Single(b=>b.Text==meal.Name).PerformClick();
+     m.Check(!Visible&&m.serving==meal&&m.act==(meal.Group==Course.Drink?Drink:0),"meal click "+meal.Name);
+     m.Check(m.Points==before+2&&progress.Count==Math.Min(i+1,progress.Required),"meal credit");
+     m.tick=m.started+16;
+     using(var b=m.DisplayFrame())g.DrawImageUnscaled(b,x+3,y+8);
+     m.Toggle();m.Pick(i,false);m.Feed(meal);m.tick=m.started+16;
+     using(var b=m.DisplayFrame()){
+      b.MakeTransparent(Color.Magenta);g.DrawImageUnscaled(b,x+147,y+38);
+     }
+     m.Care(Idle);m.Check(m.serving==null,"serving cleared");m.Toggle();m.Pick(0,false);
+    }
+    sheet.Save("meal-preview.png");
+   }
+   using(var sheet=new Bitmap(4*344,4*204))
+   using(var g=Graphics.FromImage(sheet)){
+    g.Clear(Color.FromArgb(207,231,224));
+    for(int i=0;i<16;i++){
+     m.Pick(i,false);
+     int x=i%4*344,y=i/4*204;
+     for(int mode=0;mode<2;mode++){
+      m.Feed(menuMeals[6]);m.tick=m.started+16;
+      using(var b=mode==0?m.DisplayFrame():m.Frame()){
+       b.MakeTransparent(Color.Magenta);
+       g.DrawImageUnscaled(b,x+(mode==0?0:151),y+(mode==0?27:6));
+      }
+      m.Toggle();
+     }
+    }
+    sheet.Save("meal-pets.png");
    }
   }
   void Furnish(){
-   Txt(this,"집 꾸미기",20,132,200,36,Big);Txt(this,"작은 방에 가구 한 개를 놓을 수 있어요.",20,168,440,26);
-   Btn(this,"가구 넣어 두기",456,143,148,37,()=>{m.placed="";m.SaveBond();m.Invalidate();Go(2);},Pale);
-   body=PageBody(205);int i=0;
+   Txt(this,"집 꾸미기",18,131,157,39,Big);
+   string[] filters={"전체","가구","벽 장식","러그","장난감"};
+   for(int j=0;j<filters.Length;j++){
+    int k=j;Btn(this,filters[j],181+j*87,133,81,35,()=>{decorGroup=k;Go(2);},decorGroup==k?Honey:Pale);
+   }
+   string[] names={"가구","벽 장식","러그"};
+   for(int j=0;j<3;j++){
+    int k=j;string item=m.AtSlot(k);
+    if(item=="")Txt(this,names[k]+"  ·  비어 있음",18+j*199,174,187,41,Caption).TextAlign=ContentAlignment.MiddleCenter;
+    else IconBtn(this,names[k]+" 빼기",item,18+j*199,174,187,41,()=>{
+     m.RemoveItem(k);Go(2);
+    },Mint,32);
+   }
+   body=PageBody(224);int i=0;
    foreach(var row in m.homeItems.OrderBy(r=>int.Parse(r[3]))){
     string id=row[1];int need=int.Parse(row[3]);bool open=m.Points>=need;
-    var b=Btn(body,row[2]+"\n"+(open?m.placed==id?"배치 중":"사용 가능":"잠김 · "+m.Points+" / "+need),i%3*196,i/3*118,188,110,()=>{Hide();m.UseFurniture(id);},open?Color.White:Pale);
-    SmallIcon(b,id,54);b.TextImageRelation=TextImageRelation.ImageAboveText;b.Enabled=open;i++;
+    int group=id.StartsWith("toy_")?4:Slot(id)+1;
+    if(decorGroup!=0&&group!=decorGroup)continue;
+    bool used=m.AtSlot(Slot(id))==id;
+    string state=used?"배치 중":!open?"잠김 · "+m.Points+" / "+need:id=="toy_ball"||id=="toy_mouse"?"바탕화면에서 놀기":names[Slot(id)]+" 놓기";
+    var b=Btn(body,row[2]+"\n"+state,i%3*196,i/3*133,188,125,()=>{
+     if(open){Hide();m.UseFurniture(id);}
+     else m.hint.Show("교감 "+(need-m.Points)+"을 더 모으면 열려요.",this,180,170,1800);
+    },used?Mint:open?Color.White:Pale);
+    SmallIcon(b,id,id=="sofa"||id=="daybed"||id=="bathtub"?80:64);
+    b.TextImageRelation=TextImageRelation.ImageAboveText;
+    if(!open)b.ForeColor=Soft;
+    b.AccessibleName=row[2]+" "+state;
+    i++;
    }
   }
   void Journal(){
    body=PageBody(136);Txt(body,"생활 기록",6,0,270,41,Big);
-   Btn(body,"행동 도감 열기",291,0,289,44,()=>Go(4),Honey);
-   Txt(body,"우리 집 교감 "+m.Points+"   ·   같은 교감은 8초, 식사와 가구 이용은 45초마다 기록돼요.",6,52,580,36);
+   IconBtn(body,"행동 도감 열기","reading-book",291,0,289,44,()=>Go(4),Honey);
+   Txt(body,"우리 집 교감 "+m.Points+"   ·   같은 단짝의 같은 돌봄은 종류에 따라 8초 또는 45초마다 기록돼요.",6,52,580,36);
    int j=0;foreach(var r in m.homeItems.OrderBy(x=>int.Parse(x[3]))){
     int n=int.Parse(r[3]);string v=m.Points>=n?"해금 완료":(n-m.Points)+" 더 모으면 해금";
-    Txt(body,r[2]+"     "+v,10,94+j*39,425,35,Strong);
-    body.Controls.Add(new ProgressBar{Bounds=new Rectangle(415,103+j*39,145,14),Maximum=Math.Max(1,n),Value=n==0?1:Math.Min(n,m.Points)});j++;
+    var art=new PictureBox{Bounds=new Rectangle(8,94+j*39,33,33)};
+    var icon=m.IconArt(r[1]);art.Paint+=(s,e)=>{var box=FitProp(icon,16,32,32,32);box.Y=(32-box.Height)/2;Stamp(e.Graphics,icon,box);};
+    body.Controls.Add(art);Txt(body,r[2]+"     "+v,50,94+j*39,360,35,Caption);
+    var meter=new Meter{Bounds=new Rectangle(415,104+j*39,154,14)};
+    meter.Set(m.Points,n);body.Controls.Add(meter);j++;
    }
   }
+  // A click on the pet itself can grant progress while the book is open.
+  public void ProgressChanged(){
+   if(page!=4){if(page==0||page==5||page==2||page==3)Page(page);return;}
+   var group=((ComboBox)Controls["filter"]).SelectedIndex;
+   int id=previewAnimal,target=selected;
+   Page(4);previewAnimal=id;picker.SelectedIndex=id;
+   ((ComboBox)Controls["filter"]).SelectedIndex=group;
+   if(tiles[target].Visible){SelectCard(target);body.ScrollControlIntoView(tiles[target]);}
+   Invalidate(true);
+  }
   void Codex(){
-   title.Text="작은 친구의 행동 도감";
+   title.Text="행동 도감";
+   summary.Text="미리 볼 단짝을 선택하세요";
    preview=new PictureBox{Bounds=new Rectangle(16,132,166,161),BackColor=Color.White};Controls.Add(preview);RoundBox(preview);
    preview.Paint+=(s,e)=>{
     if(flip){e.Graphics.TranslateTransform(166,0);e.Graphics.ScaleTransform(-1,1);}
-    m.DrawAction(e.Graphics,previewAnimal,actionsByCard[selected],elapsed,83,146,149,true);
+    m.DrawAction(e.Graphics,previewAnimal,m.actionsByCard[selected],elapsed,83,146,149,true);
    };
    title=Txt(this,"",195,128,414,32,Strong);
    status=Txt(this,"",195,162,415,26);
    progress=Txt(this,"",195,189,414,23);
-   Controls.Add(new ProgressBar{Name="bar",Bounds=new Rectangle(196,215,403,10)});
+   Controls.Add(new Meter{Name="bar",Bounds=new Rectangle(196,215,403,12)});
    description=Txt(this,"",195,229,414,60);
    pause=Btn(this,"일시 정지",16,300,106,36,()=>{paused=!paused;pause.Text=paused?"재생":"일시 정지";},Pale);
-   Btn(this,"방향 바꾸기",129,300,111,36,()=>{flip=!flip;preview.Invalidate();},Pale);
-   run=Btn(this,"직접 하기",430,300,176,36,()=>{
+   IconBtn(this,"방향 바꾸기","flip",129,300,138,36,()=>{flip=!flip;preview.Invalidate();},Pale,28);
+   practice=Btn(this,"",274,300,149,36,()=>{
+    var task=m.SecretFor(m.actionsByCard[selected]);
+    if(task==null||task.Open||m.WaitSeconds(previewAnimal,task.Key,DateTime.UtcNow.Ticks)>0)return;
+    Hide();if(m.species!=previewAnimal)m.Pick(previewAnimal);m.Perform(task.Practice);
+   },Butter);
+   run=IconBtn(this,"직접 하기","play",430,300,176,36,()=>{
     if(!Ready(selected))return;
     var card=m.cards[selected];Hide();if(m.species!=previewAnimal)m.Pick(previewAnimal);
-    if(card[4].StartsWith("home_")&&selected!=16&&selected!=27)m.UseFurniture(card[4].Substring(5));else m.Perform(actionsByCard[selected]);
-   },Mint);
-   Txt(this,"해금 "+Enumerable.Range(0,m.cards.Count).Count(Ready)+" / "+m.cards.Count+"   ·   잠긴 행동도 눌러서 미리 볼 수 있어요.",18,340,594,32);
-   body=PageBody(375);int y=0;
-   foreach(var group in Enumerable.Range(0,m.cards.Count).GroupBy(k=>m.cards[k][1])){
-    Txt(body,group.Key,8,y,139,101,Strong);int col=0;
-    foreach(int k in group){
-     int index=k;var b=Btn(body,"",143+(col%3)*146,y+col/3*105,139,101,()=>SelectCard(index));
-     b.Font=new Font("Malgun Gothic",8);b.TextAlign=ContentAlignment.BottomCenter;b.Padding=new Padding(0,0,0,5);
-     b.Paint+=(sender,e)=>m.DrawAction(e.Graphics,previewAnimal,actionsByCard[index],index==6?1.4:.57,69,58,61,true);
-     tiles.Add(b);col++;
-    }
-    y+=108+(col-1)/3*105;
+    if(card[4].StartsWith("home_")&&selected!=16&&selected!=27)m.UseFurniture(card[4].Substring(5));else m.Perform(m.actionsByCard[selected]);
+   },Mint,24);
+   Txt(this,"해금 "+Enumerable.Range(0,m.cards.Count).Count(Ready)+" / "+m.cards.Count+"    ·    잠긴 행동도 미리 볼 수 있어요.",18,341,411,33);
+   var filter=new ComboBox{Name="filter",DropDownStyle=ComboBoxStyle.DropDownList,Bounds=new Rectangle(434,345,171,32),Font=Caption,AccessibleName="행동 분류"};
+   filter.Items.AddRange(new object[]{"전체 행동","잠긴 행동","해금한 행동",SecretGroup});
+   foreach(string group in m.cards.Select(row=>row[1]).Where(g=>g!=SecretGroup).Distinct())filter.Items.Add(group);
+   filter.SelectedIndex=0;Controls.Add(filter);
+   body=PageBody(379);
+   for(int k=0;k<m.cards.Count;k++){
+    int index=k;var b=Btn(body,"",4+k%4*146,k/4*111,138,104,()=>SelectCard(index));
+    b.Font=Small;b.TextAlign=ContentAlignment.BottomCenter;b.Padding=new Padding(0,0,0,5);
+    b.Paint+=(sender,e)=>{
+     m.DrawAction(e.Graphics,previewAnimal,m.actionsByCard[index],index==6?1.4:.57,69,60,61,true);
+     if(!Ready(index))Tile(e.Graphics,110,9,2,"..00000../.0222220./.02...20./.02...20./000000000/011111110/011101110/011101110/011111110/000000000",brown,Color.Wheat,Color.LightSteelBlue);
+    };
+    tiles.Add(b);
    }
    RefreshCards();SelectCard(selected);
    body.ScrollControlIntoView(tiles[selected]);
+   var empty=Txt(body,"모든 행동을 해금했어요!",10,24,555,48,Strong);empty.Visible=false;
+   filter.SelectedIndexChanged+=(s,e)=>{
+    body.SuspendLayout();body.AutoScrollPosition=Point.Empty;
+    int group=filter.SelectedIndex,count=0,first=-1;
+    for(int i=0;i<tiles.Count;i++){
+     bool show=group==0||group==1&&!Ready(i)||group==2&&Ready(i)||group>2&&m.cards[i][1]==filter.Text;
+     tiles[i].Visible=show;
+     if(!show)continue;
+     tiles[i].Location=new Point(4+count%4*146,count/4*111);
+     if(first<0)first=i;
+     count++;
+    }
+    empty.Visible=count==0;body.ResumeLayout(true);
+    if(first>=0)SelectCard(first);
+   };
+
   }
-  bool Ready(int index){return int.Parse(m.cards[index][5])<=m.Points;}
+  bool Ready(int index){
+   var rule=m.SecretFor(m.actionsByCard[index]);
+   return rule==null?int.Parse(m.cards[index][5])<=m.Points:rule.Open;
+  }
+  void UpdatePractice(){
+   var rule=m.SecretFor(m.actionsByCard[selected]);
+   practice.Visible=rule!=null&&!rule.Open;
+   if(rule==null||rule.Open)return;
+   int wait=m.WaitSeconds(previewAnimal,rule.Key,DateTime.UtcNow.Ticks);
+   practice.Enabled=wait==0;
+   practice.Text=rule.Task+(wait==0?"  +1회":"  ·  "+wait+"초 후");
+  }
   public void CheckBook(){
    Page(4);
-   m.Check(tiles.Count==38&&Enumerable.Range(0,38).Count(Ready)==30,"initial codex");
+   m.Check(tiles.Count==44&&Enumerable.Range(0,tiles.Count).Count(Ready)==30,"initial codex");
+   var filter=(ComboBox)Controls["filter"];
+   filter.SelectedIndex=1;m.Check(tiles.Count(b=>b.Visible)==14&&!run.Enabled,"locked filter");
+   filter.SelectedIndex=2;m.Check(tiles.Count(b=>b.Visible)==30&&run.Enabled,"unlocked filter");
+   filter.SelectedIndex=0;
    SelectCard(14);run.PerformClick();m.Perform(Fly);m.UseFurniture("daybed");
    m.Check(!run.Enabled&&!m.outside&&m.Points==0&&m.placed=="","locked previews");
-   m.Earn("pet");m.Earn("pet");m.Earn("hand_feed");
+   Page(0);
+   body.Controls.OfType<Button>().Single(b=>b.Text.StartsWith("다음 비밀 행동")).PerformClick();
+   Application.DoEvents();
+   m.Check(tiles.Count(b=>b.Visible)==6&&selected==m.FirstSecretCard&&!run.Enabled&&practice.Enabled,"secret shortcut");
+   m.Perform(FirstSecret);m.Check(m.act!=FirstSecret,"locked reward blocked");
+   practice.PerformClick();
+   m.Check(!Visible&&m.act==3&&m.secrets[0].Count==1,"practice click");
+   Show();Page(4);((ComboBox)Controls["filter"]).SelectedItem=SecretGroup;
+   m.Check(!practice.Enabled&&progress.Text.Contains("1 / 2"),"cooldown display");
+   m.Earn("pet");m.Earn("hand_feed");
    m.Check(m.Points==3&&!m.Available(BallToy),"duplicate reward");
-   m.Pick(1);m.Earn("pet");
+   m.Pick(1);Page(4);((ComboBox)Controls["filter"]).SelectedItem=SecretGroup;
+   m.Check(practice.Enabled,"independent cooldown");
+   practice.PerformClick();Show();Page(4);((ComboBox)Controls["filter"]).SelectedItem=SecretGroup;
+   m.Check(run.Enabled&&!practice.Visible&&m.secrets[0].Open,"unlocked secret");
+   run.PerformClick();
+   m.Check(m.act==FirstSecret&&m.Points==4,"secret playback without care reward");
+   m.Pick(0);Show();Page(4);((ComboBox)Controls["filter"]).SelectedItem=SecretGroup;
+   SelectCard(m.NextSecret());elapsed=1.2;
+   using(var screen=new Bitmap(Width,Height)){
+    DrawToBitmap(screen,new Rectangle(0,0,Width,Height));screen.Save("screen-unlock.png");
+   }
    m.Check(m.Points==4&&m.Available(BallToy)&&Ready(20),"shared progress");
+   m.Perform(1);ProgressChanged();
+   m.Check(((ComboBox)Controls["filter"]).Text==SecretGroup&&selected==m.FirstSecretCard+1&&m.secrets[2].Count==1,"live codex update");
+   int otherPoints=m.bond[0];
    for(int n=4;n<=56;n++){
-    m.bond[1]=n-3;
-    for(int i=0;i<tiles.Count;i++){
+    m.bond[1]=n-otherPoints;
+    for(int i=0;i<m.FirstSecretCard;i++){
      m.Check(Ready(i)==(n>=int.Parse(m.cards[i][5])),"threshold "+i);
-     if(Ready(i))m.Check(m.Available(actionsByCard[i]),"playable "+i);
+     if(Ready(i))m.Check(m.Available(m.actionsByCard[i]),"playable "+i);
     }
    }
-   RefreshCards();SelectCard(25);
-   m.Check(run.Enabled&&Enumerable.Range(0,38).All(Ready),"all actions unlocked");
+   m.Check(m.secrets.Count(r=>r.Open)==1,"bond alone cannot grant secret actions");
+   for(int i=0;i<m.secrets.Length;i++){
+    var task=m.secrets[i];
+    for(int count=task.Count;count<task.Required;count++){
+     m.Check(!m.Available(FirstSecret+i),"premature secret");
+     m.lastAward.Remove(m.species+"-"+task.Key);
+     m.Perform(task.Practice);m.Perform(task.Practice);
+     m.Check(task.Count==count+1,"practice and cooldown "+task.Key);
+    }
+    m.Check(m.Available(FirstSecret+i),"earned "+task.Name);
+   }
+   Page(4);SelectCard(25);
+   m.Check(run.Enabled&&Enumerable.Range(0,tiles.Count).All(Ready),"all actions unlocked");
+   ((ComboBox)Controls["filter"]).SelectedIndex=1;
+   m.Check(!tiles.Any(b=>b.Visible),"empty locked filter");
    m.Pick(0);Page(5);
    body.Controls.OfType<Button>().Single(b=>b.Text=="달리다가 넘어지기").PerformClick();
    m.Check(m.outside&&m.act==Run&&m.runningTrip,"run button");
@@ -257,17 +424,30 @@ partial class Mini {
   }
   void RefreshCards(){
    for(int i=0;i<tiles.Count;i++){
-    var row=m.cards[i];tiles[i].Text=row[2]+"\n"+(Ready(i)?"가능":"잠김  "+m.Points+" / "+row[5]);tiles[i].Invalidate();
+    var row=m.cards[i];var rule=m.SecretFor(m.actionsByCard[i]);
+    string label=rule==null?"교감  "+m.Points+" / "+row[5]:rule.Task+"  "+rule.Count+" / "+rule.Required;
+    tiles[i].BackColor=Ready(i)?Color.White:Pale;
+    tiles[i].Text=row[2]+"\n"+(Ready(i)?rule==null?"가능":"해금 완료":label);
+    tiles[i].Invalidate();
    }
   }
   void SelectCard(int i){
-   tiles[selected].BackColor=Color.White;selected=i;tiles[i].BackColor=Honey;
+   tiles[selected].BackColor=Ready(selected)?Color.White:Pale;selected=i;tiles[i].BackColor=Honey;
    var card=m.cards[i];int n=int.Parse(card[5]);bool open=Ready(i);
    title.Text=card[2]+"  ·  "+m.LabelFor(previewAnimal);
-   status.Text=n==0?"처음부터 가능":open?"해금 완료":"잠김   ·   교감 "+(n-m.Points)+" 더 모으면 열려요";
-   progress.Text="우리 집 교감 "+m.Points+(n==0?"  ·  모든 친구 합산":" / "+n);
-   var bar=(ProgressBar)Controls["bar"];bar.Maximum=Math.Max(1,n);bar.Value=open?bar.Maximum:m.Points;
-   description.Text=card[6]+"\n"+(open?"직접 하기를 누르면 이 단짝으로 함께해요.":"쓰다듬기 +1   ·   직접 먹이기 +2   ·   공놀이 +2");
+   var rule=m.SecretFor(m.actionsByCard[i]);
+   UpdatePractice();
+   if(rule!=null){
+    status.Text=SecretGroup+"    ·    "+(open?"해금 완료":"잠김   ·   "+rule.Task+" "+(rule.Required-rule.Count)+"회 남음");
+    progress.Text=rule.Task+"  "+rule.Count+" / "+rule.Required+"회     ·     모든 단짝 합산";
+    ((Meter)Controls["bar"]).Set(rule.Count,rule.Required);
+    description.Text=rule.Description+"\n"+(open?"직접 하거나 무작위 행동으로 볼 수 있어요.":"같은 단짝은 "+IntervalFor(rule.Key)+"초마다 한 번씩 기록돼요.");
+   }else{
+    status.Text=card[1]+"    ·    "+(n==0?"처음부터 가능":open?"해금 완료":"잠김   ·   교감 "+(n-m.Points)+" 더 모으면 열려요");
+    progress.Text="우리 집 교감 "+m.Points+(n==0?"  ·  모든 친구 합산":" / "+n);
+    ((Meter)Controls["bar"]).Set(m.Points,n);
+    description.Text=card[6]+"\n"+(open?"직접 하기를 누르면 이 단짝으로 함께해요.":"쓰다듬기 +1   ·   직접 먹이기 +2   ·   공놀이 +2");
+   }
    run.Enabled=open;run.Text=open?"직접 하기":"해금 전";paused=false;pause.Text="일시 정지";elapsed=0;preview.Invalidate();
   }
  }
@@ -275,11 +455,16 @@ partial class Mini {
   try{
    using(var window=new Hub(this)){
     window.Location=new Point(-8000,-8000);window.Show();Application.DoEvents();
-    for(int i=0;i<6;i++){
+    for(int i=0;i<7;i++){
      window.Page(i);window.CreateControl();window.PerformLayout();Application.DoEvents();
      using(Bitmap b=new Bitmap(window.Width,window.Height)){window.DrawToBitmap(b,new Rectangle(0,0,b.Width,b.Height));b.Save("screen"+i+".png");}
     }
-    window.CheckBook();
+    window.CheckZoomControls();
+    for(int id=1;id<names.Length;id++){
+     Pick(id,false);window.Page(0);window.Page(5);
+    }
+    Pick(0,false);window.CheckBook();
+    CheckFurniture();window.CheckMeals();
    }
    using(Bitmap strip=new Bitmap(6*166,173))using(Graphics g=Graphics.FromImage(strip)){
     g.Clear(Color.OldLace);
@@ -292,7 +477,16 @@ partial class Mini {
     for(int i=0;i<36;i++)DrawAction(g,0,i,.78,i%6*150+75,i/6*150+134,142,true);
     sheet.Save("import-check.png");
    }
-   File.WriteAllText("ui-test.txt","PASS 6 pages, 30/38 to 38/38, locked actions, cooldown, shared points, trip and recovery.");
+   using(var sheet=new Bitmap(6*146,4*150))using(var g=Graphics.FromImage(sheet)){
+    g.Clear(Color.OldLace);
+    for(int i=0;i<secrets.Length;i++){
+     var task=secrets[i];int phase=Duration(task.First);
+     int[] moments={15,phase-16,phase+13,phase+Duration(task.Second)-14};
+     for(int j=0;j<4;j++)DrawAction(g,0,FirstSecret+i,moments[j]*.05,73+146*i,144+150*j,138,true);
+    }
+    sheet.Save("secret-poses.png");
+   }
+   File.WriteAllText("ui-test.txt","PASS 9 pixel meals in both modes, meal rewards, 23 items, 7 pages, 16 icon sets, zoom controls, filters, 30/44 to 44/44, secret shortcuts, practice and preview, locked actions, cooldown, shared points, trip and recovery.");
   }catch(Exception e){File.WriteAllText("ui-error.txt",e.ToString());Environment.ExitCode=1;}
  }
 }
