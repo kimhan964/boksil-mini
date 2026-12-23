@@ -6,12 +6,14 @@ partial class Mini {
  static readonly double[] wallScale={1,1.00,1,.99,1,1,.96,.96,.98,.98,.98,.92,.91,.95,.92,.94};
  // Offset the seat to the centre of the chest, excluding long tails.
  static readonly int[] offsets={0,8,7,0,0,0,38,14,29,18,21,0,0,0,0,0};
- static bool Seated(int id,int index){return id==0?index>=8:index==2;}
+ static bool Seated(int id,int index){return id==0?index>=8:index==2||index==6;}
  Bitmap WallOriginal(int id,int index){
   LoadTrip(id,true);
-  var src=wallDrawings[id,index];
+  bool kick=id!=0&&index==6;
+  var src=kick?Activity(id,2):wallDrawings[id,index];
   bool sit=Seated(id,index);
   double scale=wallScale[id];
+  if(kick)scale*=Math.Min(wallDrawings[id,2].Height/(double)src.Height,339.0/(src.Width*scale));
   if(index==4&&id>=6&&id<=10)scale*=1.06;
   int w=Round(src.Width*scale),h=Round(src.Height*scale);
   var frame=new Bitmap(366,384);
@@ -49,12 +51,11 @@ partial class Mini {
   double u=beat-Math.Floor(beat);
   int f=(int)(u*4);
   if(id==0){
-   if(part==Part.Jump)f=7;
-   else if(sit)f=8+new int[]{0,2,1,3}[(int)(beat*1.6)%4];
+   if(sit)f=8+new int[]{0,2,1,3}[(int)(beat*1.6)%4];
    else if(slide)f=5;
    else if(part==Part.Hang)f=action==KickOff?6:4;
    else if(part==Part.Down)f=3-f;
-  }else if(sit)f=2;
+  }else if(sit)f=(beat*.83%1)>.32&&(beat*.83%1)<.72?6:2;
   else if(slide)f=1;
   else if(part==Part.Hang){
    // A tucked brace before pushing off. Effort marks belong to the slide only.
@@ -65,12 +66,8 @@ partial class Mini {
    f=u<.26?4:u<.50?3:u<.76?(id>=11?4:0):3;
    if(part==Part.Down&&p<.09)f=5;
   }
-  Bitmap pose;
-  if(part==Part.Jump&&id!=0)pose=TripDots(id,0);
-  else{
-   if(wallDots[id,f]==null)using(var original=WallOriginal(id,f))wallDots[id,f]=InDots(original,61,64);
-   pose=wallDots[id,f];
-  }
+  if(wallDots[id,f]==null)using(var original=WallOriginal(id,f))wallDots[id,f]=PetDots(original,id);
+  Bitmap pose=wallDots[id,f];
   var state=g.Save();
   g.InterpolationMode=InterpolationMode.NearestNeighbor;g.PixelOffsetMode=PixelOffsetMode.Half;
   int bob=sit?Round(Pulse(beat*.83%1)*2):0;

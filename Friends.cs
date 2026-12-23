@@ -11,7 +11,7 @@ partial class Mini {
  static readonly int[] likes={0,2,1,2,1,2,1,0,1,3,0,3,1,2,0,3};
  static readonly string[] parts={"머리","볼","배","발"};
  int species;
- Bitmap friend,signature;
+ Bitmap friend;
  ToolStripMenuItem choose,trick,mode,walk,ballMenu;
  string dataRoot=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"BoksilMini");
  // Trim to the actual silhouette, excluding the sheet's printed ground shadow.
@@ -57,10 +57,7 @@ partial class Mini {
   {46,279},{365,570},{657,864},{935,1153},{1240,1470},
   {38,277},{345,578},{630,852},{926,1154},{1232,1445},
   {66,263},{327,577},{620,881},{928,1173},{1240,1448}};
- static readonly int[,] special={
-  {36,292},{340,605},{641,868},{930,1160},{1190,1525},
-  {25,292},{330,590},{602,911},{927,1188},{1222,1524},
-  {42,284},{320,619},{625,890},{910,1179},{1198,1511}};
+
  static readonly int[,] eyes={
   {158,543,216,535},{455,541,515,546},{759,542,816,535},{1043,545,1102,540},{1328,547,1389,542},
   {179,530,232,525},{483,540,535,531},{756,529,809,531},{1041,544,1100,538},{1337,529,1393,519},
@@ -96,7 +93,7 @@ partial class Mini {
  void Pick(int id,bool savePrevious=true){
   if(id!=species){
    if(savePrevious)SavePet();
-   friend=signature=null;
+   friend=null;
    if(skin!=null){skin.Dispose();showcase.Dispose();skin=showcase=null;}
    species=id;
    if(id!=0){
@@ -105,7 +102,7 @@ partial class Mini {
     using(Bitmap art=new Bitmap(s)){
      SetShell(art,k);
      var drawings=Design(id,art);
-     friend=drawings.stand;signature=drawings.special;
+     friend=drawings.stand;
     }
    }
    path=Path.Combine(dataRoot,id==0?"rabbit.txt":"friend-"+id+".txt");
@@ -150,12 +147,10 @@ partial class Mini {
    Tile(g,cx-38,y-9,4,"0000000.....0000000/0111111000001111110/0122222111112222210/0122222220222222210/0123333220223333210/0122222220222222210/0123332220223332210/0122222220222222210/0111111110111111110/0000000111110000000/.......00000.......",brown,Color.LightCoral,Color.LemonChiffon,Color.Peru);
    if(phase%30<10)Star(g,cx+35,y-18);
   }
-  if(a==7||a==8){
+  if(a==8){
    Note(g,cx+44,foot-121-phase%30,Color.LightPink);
    Note(g,cx-70,foot-101-(phase+14)%35,Color.SkyBlue);
   }
-  if(a==9)for(int k=0;k<3;k++)Star(g,cx+((k*43+phase*4)%111)-60,foot-156+(int)(6*Math.Sin(phase*.3+k)));
-  if(a==10)Star(g,cx+36,foot-108);
  }
 }
 

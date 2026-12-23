@@ -6,12 +6,18 @@ partial class Mini {
  enum Game { Roam, Follow, Ball, Mouse }
  int edgeVisits;int runCount;bool runningTrip;int lastTrip=-500;
  int trackX;
+ int rollOrigin,rollTravel;
  bool Tracking {get{return act==Run||act==Walk||act==Roll||act==Stumble;}}
  void Track(double portion){
   Rectangle bounds=Area();
   double age=Age()+(portion<1?1:0);
+  if(act==Roll){
+   int destination=rollOrigin+Round(rollTravel*RollProgress(Age()+(portion<1?portion:0)));
+   if(Left!=destination)Place(new Point(destination,Top));
+   return;
+  }
   double stop=species==0?18:recoveryTimes[rhythms[species]][2]+5;
-  double speed=act==Walk?2:act==Roll?4:act==Run?6:5*(1-Ease(age/stop));
+  double speed=act==Walk?2:act==Run?6:5*(1-Ease(age/stop));
   if(act==Run&&gait[species]==Gait.Leap){
    // The body covers most ground during the same airborne phase as DrawAction.
    double phase=16*((age-.5)*.05/.64%1);
@@ -190,7 +196,8 @@ partial class Mini {
  }
  void ResizePetAtFloor(int newScale=0){
   int center=Left+Width/2,bottom=Bottom;scale=newScale==0?scale%4+1:newScale;
-  ResizePet(new Point(center-(outside?184:W)*scale/6,bottom-(outside?192:H)*scale/3));
+  var size=DisplaySize();
+  ResizePet(new Point(center-size.Width/2,bottom-size.Height));
  }
  protected override bool ProcessCmdKey(ref Message msg,Keys key){
   if(key==Keys.Tab){Toggle();return true;}return base.ProcessCmdKey(ref msg,key);

@@ -86,15 +86,26 @@ partial class Mini {
      int c=pixels[(y+t)*sheet.Width+x+l];
      if((uint)c>>24>=158)cropped[y*w+x]=c|unchecked((int)0xff000000);
     }
+    int animal=page*5+k+1;
+    if(j==2){
+     // Sleep bypasses the action sheet. Match the pet at source resolution
+     // before drawing it on either the daybed or the room background.
+     for(int p=0;p<cropped.Length;p++){
+      int c=cropped[p];if(c>=0)continue;
+      int fur=Coat(animal,c>>16&255,c>>8&255,c&255);
+      if(fur!=0)cropped[p]=fur|unchecked((int)0xff000000);
+     }
+    }
     var sprite=new Bitmap(w,h);
     var data=sprite.LockBits(new Rectangle(0,0,w,h),ImageLockMode.WriteOnly,PixelFormat.Format32bppArgb);
     Marshal.Copy(cropped,0,data.Scan0,cropped.Length);sprite.UnlockBits(data);
-    careArt[page*5+k+1,j]=sprite;
+    careArt[animal,j]=sprite;
    }
   }
   return careArt[id,a];
  }
  void DrawCare(Graphics g,int id,int action,double time,int cx,int foot,int size,bool preview){
+  if(id!=0&&action<2){MovingCare(g,id,action,time,cx,foot,size,preview);return;}
   var sprite=CarePicture(id,action);
   if(id==0){
    int rh=Round((action==2?148:168)*size/184.0);
@@ -113,26 +124,10 @@ partial class Mini {
   g.PixelOffsetMode=PixelOffsetMode.Half;
   int left=cx-w/2,top=foot-h;
   int unit=Math.Max(1,Round(size/49.0));
-  if(action==0){
-   double chew=time%1.8;
-   int bounce=Round(unit*(Pulse(chew/.35)+Pulse((chew-.43)/.31)));
-   top-=bounce;
-   if(chew>1.02&&chew<1.58&&size>85)
-    Tile(g,cx+w/2+unit,top+h/3,unit,"..0../.0.../...../..000/...../.0.../..0..",Color.FromArgb(168,76,38));
-  }
   if(preview){
    using(var dots=InDots(sprite,Math.Max(1,w/Math.Max(1,unit)),Math.Max(1,h/Math.Max(1,unit))))
     g.DrawImage(dots,left,top,w,h);
   }else g.DrawImage(sprite,left,top,w,h);
-  if(action==1&&size>90){
-   for(int i=0;i<3;i++){
-    double u=(time*.56+i/3.0)%1;
-    int x=cx+(i==1?1:-1)*(w/2+unit*2)+Round(unit*Math.Sin(6*u+i));
-    int y=foot-Round(h*(.27+.65*u));
-    if(u<.12||u>.90)Tile(g,x,y,unit,"0",Color.White);
-    else Tile(g,x-2*unit,y,unit,".000./01120/01220/02220/.000.",Color.FromArgb(73,128,183),Color.White,Color.FromArgb(178,229,251));
-   }
-  }
   if(action==2&&size>85){
    for(int i=0;i<3;i++){
     double t=(time*.42+i/3.0)%1;

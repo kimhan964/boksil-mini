@@ -6,12 +6,15 @@ partial class Mini {
  void Check(bool ok,string name){
   if(!ok)throw new InvalidOperationException(name);
  }
+ void ClickDevice(int x,int y){
+  var click=new MouseEventArgs(MouseButtons.Left,1,x*ClientSize.Width/W,y*ClientSize.Height/H,0);
+  OnMouseDown(click);OnMouseUp(click);
+ }
  void CheckPlay(){
   Pick(0);
   CheckIdentity();
   Point before=Location;
-  OnMouseDown(new MouseEventArgs(MouseButtons.Left,1,49,244,0));
-  OnMouseUp(new MouseEventArgs(MouseButtons.Left,1,49,244,0));
+  ClickDevice(49,244);
   Check(outside&&game==Game.Roam,"star toggle");
   Rectangle r=Area();int startX=Left;
   using(Bitmap jumps=new Bitmap(5*184,192))
@@ -63,7 +66,16 @@ partial class Mini {
   Toggle();Check(!outside&&Location==before,"home restoration");
   for(int i=0;i<4;i++){
    ResizePetAtFloor();
-   Check(Width==W*scale/3,"size");
+   Check(Width==new[]{0,47,94,142,189}[scale]&&Height==50*scale,"device size");
+   using(var shown=DisplayFrame())Check(shown.Size==ClientSize,"device render");
+   for(int k=0;k<3;k++){
+    ClickDevice(142+69*k,k==1?452:442);
+    Check(act==k,"device button "+k);
+    ClickDevice(132+80*k,377);
+    Check(act==k,"device icon "+k);
+   }
+   OnMouseDoubleClick(new MouseEventArgs(MouseButtons.Left,2,Width/2,Height/2,0));
+   Check(outside,"device double click");Toggle();
    Toggle();Check(Width==184*scale/3,"desktop size");Toggle();
   }
   string realPath=path;

@@ -71,17 +71,18 @@ partial class Mini {
     var occupied=new bool[w];
     for(int y=bands[j];y<bands[j+1];y++)for(int x=0;x<w;x++)
      if((uint)pixels[y*w+x]>>24>=145)occupied[x]=true;
-    int[] cols=Gutters(occupied,5);
-    for(int k=0;k<5;k++){
+    int count=page==0?4:5;
+    int[] cols=Gutters(occupied,count);
+    for(int k=0;k<count;k++){
      int left=w,top=h,right=-1,bottom=-1;
      for(int y=bands[j];y<bands[j+1];y++)for(int x=cols[k];x<cols[k+1];x++){
       if((uint)pixels[y*w+x]>>24<145)continue;
       left=Math.Min(x,left);right=Math.Max(x,right);top=Math.Min(y,top);bottom=Math.Max(y,bottom);
      }
      if(left<=cols[k]||right>=cols[k+1]-1||top<=bands[j]||bottom>=bands[j+1]-1||right-left<110||bottom-top<100)
-      throw new InvalidDataException("Check full-body art "+page+"/"+offset+"/"+j+"/"+k);
-     int id=1+(page-1)*5+k;
-     drawings[id,offset+j]=sheet.Clone(Rectangle.FromLTRB(left,top,right+1,bottom+1),PixelFormat.Format32bppArgb);
+      throw new InvalidDataException("Check full-body art "+resource+page+"/"+offset+"/"+j+"/"+k);
+     int id=page==0?0:1+(page-1)*5+k;
+     drawings[id,offset+(page==0?4*j+k:j)]=sheet.Clone(Rectangle.FromLTRB(left,top,right+1,bottom+1),PixelFormat.Format32bppArgb);
     }
    }
   }

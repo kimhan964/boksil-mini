@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>복슬복슬 미니 · 동작 보기</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#fff5df;color:#532d28;font:16px/1.5 "Malgun Gothic",sans-serif}
+main{max-width:830px;padding:24px;margin:auto}h1{margin:6px 0 22px;font-size:clamp(24px,5vw,34px);letter-spacing:-1px}
+h1 span{color:#d75155}section{display:flex;gap:8px;flex-wrap:wrap;align-items:center}select,button{color:inherit;border:2px solid #713d33;border-radius:12px;background:#fffdf5;font:inherit;padding:8px 12px;font-weight:bold;cursor:pointer}
+button:hover,select:hover{background:#fff0bf}#toggle{background:#ffb2ae;min-width:105px}
+canvas{display:block;margin:18px auto;width:100%;max-height:54vh;object-fit:contain;image-rendering:pixelated;border:4px solid #713d33;border-radius:16px;background:#bce2fa}
+input{accent-color:#cc4a50;width:100%;cursor:pointer}output{margin-left:auto;font-variant-numeric:tabular-nums}p{font-size:14px;color:#744d3d}
+</style>
+<main><h1>복슬복슬 미니 <span>동작 보기</span></h1>
+<section><select id="pet" aria-label="동물"></select><select id="act" aria-label="행동"></select></section>
+<canvas width="432" height="176" aria-label="동작 미리보기"></canvas>
+<input type="range" min="0" value="0" aria-label="프레임">
+<section><button id="toggle">일시정지</button><button id="back" aria-label="이전 프레임">◀</button><button id="next" aria-label="다음 프레임">▶</button>
+<select id="rate" aria-label="속도"><option value="1">1배속</option><option value=".5">0.5배속</option><option value=".25">0.25배속</option></select><output></output></section>
+<p>실제 게임 화면을 0.05초마다 담았어요. 방향 버튼으로 한 장씩 넘길 수 있어요. 벽 놀이는 작은 모니터를 기준으로 재생해요.</p></main>
+<script>
+const data=[/*MOVIES*/],urls=[/*SPRITES*/],$=s=>document.querySelector(s);
+const pet=$('#pet'),act=$('#act'),rate=$('#rate'),play=$('#toggle'),slider=$('input'),canvas=$('canvas'),ctx=canvas.getContext('2d');
+const img=url=>{const im=new Image();im.src=url;return im},sky=img(/*BG*/),cache=new Map();
+data.forEach((d,i)=>pet.add(new Option(d[0],i)));
+const labels=['구르기','특기','벽 점프','그네 타기','먹기','목욕','기지개','넘어지기','쓰다듬기','꾸벅꾸벅','제자리 폴짝','나비 따라 폴짝','궁금해서 빼꼼','흥얼흥얼','해롱해롱','다시 일어서기','착지하기','기기 안 · 특기','기기 안 · 먹기','기기 안 · 목욕','기기 안 · 기지개','기기 안 · 쓰다듬기','기기 안 · 꾸벅꾸벅','기기 안 · 제자리 폴짝','기기 안 · 나비 따라 폴짝','기기 안 · 궁금해서 빼꼼','기기 안 · 흥얼흥얼'];
+labels.forEach((l,i)=>act.add(new Option(l,i)));
+let seq,pos=0,active=true,last=0,elapsed=0;
+function render(){
+ const [key,x,y]=seq[pos],sprite=cache.get(key);
+ if(!sprite.complete||!sky.complete){requestAnimationFrame(render);return}
+ ctx.imageSmoothingEnabled=false;
+ if(canvas.width===520){ctx.fillStyle='#b8e2f6';ctx.fillRect(0,0,520,356);ctx.fillStyle='#b8da91';ctx.fillRect(0,346,520,10)}
+ else if(+act.value>=/*ROOM*/){ctx.fillStyle='#cde1dd';ctx.fillRect(0,0,432,176)}
+ else ctx.drawImage(sky,0,0);
+ ctx.drawImage(sprite,x,y);
+ slider.value=pos;$('output').textContent=(pos+1)+' / '+seq.length+' 장';
+}
+function select(){
+ const d=data[pet.value];seq=d[2][act.value];pos=0;elapsed=0;last=0;
+ act.options[1].textContent='특기 · '+d[1];slider.max=seq.length-1;
+ const wall=[2,3].includes(+act.value);canvas.width=wall?520:432;canvas.height=wall?356:176;
+ cache.clear();for(const [k] of seq)if(!cache.has(k))cache.set(k,img(urls[k]));render();
+}
+function pause(value){active=!value;play.textContent=active?'일시정지':'재생';elapsed=0;last=0}
+function seek(n){pause(true);pos=(n+seq.length)%seq.length;render()}
+pet.onchange=act.onchange=select;play.onclick=()=>pause(active);
+$('#back').onclick=()=>seek(pos-1);$('#next').onclick=()=>seek(pos+1);slider.oninput=()=>seek(+slider.value);
+function loop(now){
+ if(active&&last){elapsed+=Math.min(100,now-last)*+rate.value;
+ const n=pos===seq.length-1?550:50;if(elapsed>=n){elapsed-=n;pos=(pos+1)%seq.length;render()}}
+ last=now;requestAnimationFrame(loop);
+}
+act.value=8;select();requestAnimationFrame(loop);
+</script></html>

@@ -82,6 +82,10 @@ partial class Mini {
    u=time%2/2;b=time*1.6;
    part=a==Overhead?Part.Across:a==Slide?Part.Down:a==KickOff?Part.Jump:Part.Up;
   }
+  if(a==KickOff&&(part==Part.Jump||part==Part.Land)){
+   Launch(g,id,part==Part.Land,u,cx,foot,size,preview);
+   return;
+  }
   if(part==Part.Approach||part==Part.Land){
    int next=part==Part.Land?10:Run;
    double s=part==Part.Land?u*.5:b*.64;
@@ -91,6 +95,10 @@ partial class Mini {
     double w=Math.Min(164,147.0*art.Width/art.Height);
     double shift=Math.Max(0,(184-w)/2-5);
     double contact=part==Part.Approach?Ease((u-1)*approach/5+1):Ease(u/.55)-1;
+    if(part==Part.Land&&u<.6){
+     // The low landing pose can be wider than the upright body.
+     shift=Math.Min(shift,5);
+    }
     cx+=Round(shift*contact);
    }
    DrawAction(g,id,next,s,cx,foot,size,preview);

@@ -40,6 +40,9 @@ partial class Mini {
   return pixels;
  }
  static Bitmap InDots(Bitmap input,int w,int h,bool screen=false){
+  return Quantize(input,w,h,screen,-1);
+ }
+ static Bitmap Quantize(Bitmap input,int w,int h,bool screen,int id){
   int sw=input.Width,sh=input.Height;
   int[] src=Pixels(input),grid=new int[w*h];
   int ink=Tint(71,32,26);
@@ -58,8 +61,10 @@ partial class Mini {
    if(n+dark<sw*sh*.47)continue;
    if(dark*100>=(n+dark)*(screen?32:27)){grid[y*w+x]=ink;continue;}
    r/=n;g/=n;b/=n;
+   int fur=id<0?0:Coat(id,r,g,b);
    int col;
-   if(r>224&&g>127&&g<192&&r-g>48&&b>=g-16)col=Tint(255,154,145);
+   if(fur!=0)col=fur|unchecked((int)0xff000000);
+   else if(r>224&&g>127&&g<192&&r-g>48&&b>=g-16)col=Tint(255,154,145);
    else col=palette[((r>>3)<<10)|((g>>3)<<5)|(b>>3)];
    grid[y*w+x]=col;
   }
@@ -67,6 +72,7 @@ partial class Mini {
    int x=i%w;
    if(x==0||x==w-1||i<w||i>=grid.Length-w||grid[i-1]==0||grid[i+1]==0||grid[i-w]==0||grid[i+w]==0)grid[i]=ink;
   }
+  if(id==9)RaccoonCap(grid,w);
   Bitmap result=new Bitmap(w,h,PixelFormat.Format32bppArgb);
   var dest=result.LockBits(new Rectangle(0,0,w,h),ImageLockMode.WriteOnly,result.PixelFormat);
   Marshal.Copy(grid,0,dest.Scan0,grid.Length);result.UnlockBits(dest);

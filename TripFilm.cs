@@ -70,9 +70,11 @@ partial class Mini{
   int contact=recoveryTimes[rhythms[id]][1];
   return Round((gait[id]==Gait.Leap?6:gait[id]==Gait.Float?5:4)*Pulse(t/contact));
  }
+ static bool StandingAfterTrip(int id,int index){return index==(id==0?11:8);}
  Bitmap TripOriginal(int id,int index){
   LoadTrip(id);
   var src=tripDrawings[id,index];
+  if(StandingAfterTrip(id,index))return Upright(src,id);
   double scale=TripScale(id,index);
   int w=Round(src.Width*scale),h=Round(src.Height*scale);
   var shot=new Bitmap(366,384);
@@ -105,7 +107,8 @@ partial class Mini{
     sheet.Save("넘어지기/단짝들-원화동작.png");
    }
    ReviewRecovery();ReviewWalls();
-   File.WriteAllText("art-test.txt","PASS 147 trip and 102 wall drawings.");
+   ProofReactions();ProofRoll();ProofActivities();BakeAtlas();
+   File.WriteAllText("art-test.txt","PASS 147 trip and 102 wall drawings plus 57 roll, 45 signature and 45 activity and 57 reaction drawings.");
   }catch(Exception e){File.WriteAllText("art-test.txt",e.ToString());Environment.ExitCode=1;}
  }
 }
